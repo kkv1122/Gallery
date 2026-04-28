@@ -20,9 +20,24 @@ class DriveHelper:
 
     def _authenticate(self):
         try:
-            creds   = service_account.Credentials.from_service_account_file(
-                SA_KEY_FILE, scopes=SCOPES
-            )
+            import json as _json
+
+            # Method 1: load from environment variable (HF Secrets as text)
+            sa_json = os.environ.get("GOOGLE_SA_KEY", "")
+            if sa_json:
+                info  = _json.loads(sa_json)
+                creds = service_account.Credentials.from_service_account_info(
+                    info, scopes=SCOPES
+                )
+            # Method 2: load from file (local development)
+            elif os.path.exists(SA_KEY_FILE):
+                creds = service_account.Credentials.from_service_account_file(
+                    SA_KEY_FILE, scopes=SCOPES
+                )
+            else:
+                log.warning("No service account found — Drive disabled.")
+                return None
+
             service = build("drive", "v3", credentials=creds)
             log.info("✅ Google Drive authenticated via service account.")
             return service
