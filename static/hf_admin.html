@@ -108,16 +108,21 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 
   <main class="main">
 
+    <!-- ADMIN KEY BAR -->
     <div style="background:rgba(232,200,74,.06);border:1px solid rgba(232,200,74,.2);border-radius:var(--r);padding:14px 18px;margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <span style="font-size:.76rem;color:var(--muted);font-family:var(--mono);white-space:nowrap">Admin Key:</span>
       <input class="form-input" id="admin-key" type="password" placeholder="Enter admin key" style="max-width:240px;flex:1"/>
       <button class="btn btn-primary btn-sm" onclick="saveKey()">Set Key</button>
     </div>
 
+    <!-- EVENTS PAGE -->
     <div class="page active" id="page-events">
       <div class="page-header">
         <div class="page-title">Events <span>↗</span></div>
-        <button class="btn btn-ghost" onclick="loadEvents()">↺ Refresh</button>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-primary" onclick="openCreateModal()">➕ Create Event</button>
+          <button class="btn btn-ghost" onclick="loadEvents()">↺ Refresh</button>
+        </div>
       </div>
       <div class="stats-row">
         <div class="stat-card"><div class="stat-val" id="stat-events">—</div><div class="stat-label">Total Events</div></div>
@@ -127,6 +132,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
       <div id="events-list"><div class="loading-row"><div class="spinner"></div> Loading…</div></div>
     </div>
 
+    <!-- UPLOAD PAGE -->
     <div class="page" id="page-upload">
       <div class="page-header">
         <div class="page-title">Upload PKL <span>↗</span></div>
@@ -149,6 +155,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
       </div>
     </div>
 
+    <!-- SYSTEM PAGE -->
     <div class="page" id="page-health">
       <div class="page-header">
         <div class="page-title">System <span>↗</span></div>
@@ -162,6 +169,40 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
   </main>
 </div>
 
+<!-- CREATE EVENT MODAL -->
+<div class="modal-overlay" id="modal-create">
+  <div class="modal">
+    <div class="modal-title">Create New Event</div>
+    <div style="text-align:left; margin-bottom:12px;">
+      <label class="form-label">Event Name <span style="color:var(--danger)">*</span></label>
+      <input type="text" id="create-name" class="form-input" placeholder="e.g., John & Jane Wedding" />
+    </div>
+    <div style="text-align:left; margin-bottom:12px;">
+      <label class="form-label">Event Date</label>
+      <input type="text" id="create-date" class="form-input" placeholder="e.g., October 12, 2026" />
+    </div>
+    <div style="text-align:left; margin-bottom:12px;">
+      <label class="form-label">Drive Folder ID</label>
+      <input type="text" id="create-drive" class="form-input" placeholder="Google Drive Folder ID" />
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
+      <div style="text-align:left;">
+        <label class="form-label">Banner URL</label>
+        <input type="text" id="create-banner" class="form-input" placeholder="https://..." />
+      </div>
+      <div style="text-align:left;">
+        <label class="form-label">PIN</label>
+        <input type="text" id="create-pin" class="form-input" placeholder="e.g., 1234" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-create')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitCreateEvent()">Create Event</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR MODAL -->
 <div class="modal-overlay" id="modal-qr">
   <div class="modal">
     <div class="modal-title">Guest Link & QR Code</div>
@@ -177,6 +218,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
   </div>
 </div>
 
+<!-- DELETE MODAL -->
 <div class="modal-overlay" id="modal-delete">
   <div class="modal">
     <div class="modal-title">Delete Event?</div>
@@ -228,6 +270,41 @@ async function apiFetch(method, path, body = null) {
   return data;
 }
 
+// ── CREATE EVENT ─────────────────────────────────────────────
+function openCreateModal() {
+  document.getElementById('create-name').value = '';
+  document.getElementById('create-date').value = '';
+  document.getElementById('create-drive').value = '';
+  document.getElementById('create-banner').value = '';
+  document.getElementById('create-pin').value = '';
+  document.getElementById('modal-create').classList.add('open');
+}
+
+async function submitCreateEvent() {
+  const name = document.getElementById('create-name').value.trim();
+  if (!name) { toast('Event name is required.', 'error'); return; }
+  const date = document.getElementById('create-date').value.trim();
+  const drive = document.getElementById('create-drive').value.trim();
+  const banner = document.getElementById('create-banner').value.trim();
+  const pin = document.getElementById('create-pin').value.trim();
+
+  try {
+    // Calls your backend to create an event manually
+    await apiFetch('POST', '/api/admin/events', {
+      name: name,
+      event_date: date,
+      drive_folder_id: drive,
+      banner_url: banner,
+      pin: pin
+    });
+    closeModal('modal-create');
+    toast('Event created successfully! ✅', 'success');
+    loadEvents();
+  } catch(err) {
+    toast(err.message, 'error');
+  }
+}
+
 // ── EVENTS ───────────────────────────────────────────────────
 async function loadEvents() {
   const el = document.getElementById('events-list');
@@ -265,6 +342,7 @@ async function loadEvents() {
           </div>
         </div>
 
+        <!-- Drive, Banner, and PIN Configuration Row -->
         <div class="drive-row" style="display:flex; flex-direction:column; gap:10px;">
           <div style="display:flex; gap:8px; align-items:center;">
             <span class="drive-label">📁 Drive Folder ID:</span>
@@ -293,7 +371,6 @@ async function saveEventSettings(eventId) {
   const pin = document.getElementById('pin-' + eventId).value.trim();
 
   try {
-    // Calling the endpoint updated to handle drive, banner, and pin updates
     await apiFetch('POST', '/api/admin/events/' + eventId + '/settings', { 
       drive_folder_id: folderId,
       banner_url: bannerUrl,
