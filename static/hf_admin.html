@@ -281,13 +281,17 @@ async function loadEvents() {
           <button class="btn btn-teal btn-sm" onclick="saveDriveFolder('${e.event_id}')">Save</button>
         </div>
 
-        <!-- Banner URL row -->
-        <div class="drive-row" style="margin-top:8px">
-          <span class="drive-label">🖼 Banner URL:</span>
-          <input class="drive-input" id="banner-${e.event_id}"
-                 value="${esc(e.banner_url || '')}"
-                 placeholder="https://... image URL for event banner"/>
-          <button class="btn btn-teal btn-sm" onclick="saveBanner('${e.event_id}')">Save</button>
+        <!-- Slideshow photos row -->
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+          <div style="font-size:.7rem;color:var(--muted);font-family:var(--mono);margin-bottom:8px">🎞 Slideshow Photos (up to 5 filenames from Drive)</div>
+          ${[1,2,3,4,5].map(n => `
+          <div class="drive-row" style="margin-bottom:6px">
+            <span class="drive-label" style="min-width:50px">Photo ${n}:</span>
+            <input class="drive-input" id="slide-${e.event_id}-${n}"
+                   value="${esc((e.slideshow_photos||[])[n-1]||'')}"
+                   placeholder="filename.jpg"/>
+          </div>`).join('')}
+          <button class="btn btn-teal btn-sm" style="margin-top:4px" onclick="saveSlideshow('${e.event_id}')">Save Slideshow</button>
         </div>
 
         <!-- PIN row -->
@@ -377,12 +381,15 @@ function resetUploadZone() {
   zone.innerHTML = '<input type="file" id="pkl-input" accept=".pkl" onchange="handlePklSelect(this)"/><div class="upload-icon">📦</div><div class="upload-text"><strong>Tap to choose .pkl file</strong><br>or drag and drop here</div>';
 }
 
-// ── SAVE BANNER ──────────────────────────────────────────────
-async function saveBanner(eventId) {
-  const url = document.getElementById('banner-' + eventId).value.trim();
+// ── SAVE SLIDESHOW ───────────────────────────────────────────
+async function saveSlideshow(eventId) {
+  const photos = [1,2,3,4,5]
+    .map(n => document.getElementById('slide-' + eventId + '-' + n).value.trim())
+    .filter(v => v.length > 0);
+  if (!photos.length) { toast('Enter at least 1 photo filename.', 'error'); return; }
   try {
-    await apiFetch('POST', '/api/admin/events/' + eventId + '/banner', { banner_url: url });
-    toast('Banner URL saved! ✅', 'success');
+    await apiFetch('POST', '/api/admin/events/' + eventId + '/banner', { slideshow_photos: photos });
+    toast('Slideshow saved! ' + photos.length + ' photos ✅', 'success');
   } catch(err) { toast(err.message, 'error'); }
 }
 
