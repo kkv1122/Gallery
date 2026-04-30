@@ -169,10 +169,14 @@ async def get_event_info(event_id: str):
     expiry = event.get("expiry", 0)
     if expiry and time.time() > expiry:
         return JSONResponse({"expired": True, "name": event.get("name", "")})
+    # Return basic info immediately — dont block on pkl load
     cache = get_event_cache(event_id)
+    photo_count = len(set(cache["filenames"].values())) if cache else 0
+
+    # Load pkl in background if not cached yet
     if not cache:
-        load_pkl_for_event(event_id)
-        cache = get_event_cache(event_id)
+        t = threading.Thread(target=load_pkl_for_event, args=(event_id,), daemon=True)
+        t.start()
 
     return {
         "event_id":    event_id,
@@ -181,29 +185,69 @@ async def get_event_info(event_id: str):
         "expired":     False,
         "banner_url":  event.get("banner_url", ""),
         "has_pin":     bool(event.get("pin", "")),
-        "photo_count": len(set(cache["filenames"].values())) if cache else 0,
+        "photo_count": photo_count,
     }
 
 # ---------------------------------------------------------------------------
-# BANNER PHOTO CACHE  (avoid repeated Drive API calls)
+# BANNER PHOTO CACHE
 # ---------------------------------------------------------------------------
-_banner_cache: dict = {}   # event_id → {slideshow, random, cached_at}
-BANNER_CACHE_TTL = 300     # 5 minutes
+_banner_cache: dict = {}
+_banner_building: set = set()   # events currently being built
+BANNER_CACHE_TTL = 600          # 10 minutes
 
-def get_banner_cache(event_id: str):
-    entry = _banner_cache.get(event_id)
-    if entry and (time.time() - entry["cached_at"]) < BANNER_CACHE_TTL:
-        return entry
-    return None
+def _build_banner_cache_bg(event_id: str, event: dict):
+    """Build banner cache in background thread — never blocks the page."""
+    if event_id in _banner_building:
+        return
+    _banner_building.add(event_id)
+    try:
+        import random as rnd
+        drive_folder_id = event.get("drive_folder_id", "")
+        if not drive_folder_id:
+            return
+
+        all_files = drive.list_folder(drive_folder_id)
+        file_map  = {f["name"]: f["id"] for f in all_files}
+
+        slideshow_filenames = event.get("slideshow_photos", [])
+        slideshow = []
+        for filename in slideshow_filenames[:5]:
+            fid = file_map.get(filename)
+            if fid:
+                slideshow.append({
+                    "filename":  filename,
+                    "thumb_url": f"/api/photo/{fid}?size=thumb",
+                    "full_url":  f"/api/photo/{fid}?size=full",
+                })
+
+        shuffled = list(all_files)
+        rnd.shuffle(shuffled)
+        random_photos = [
+            {"filename": f["name"], "thumb_url": f"/api/photo/{f['id']}?size=thumb"}
+            for f in shuffled[:20]
+        ]
+
+        _banner_cache[event_id] = {
+            "slideshow":  slideshow,
+            "random":     random_photos,
+            "cached_at":  time.time(),
+        }
+        log.info("Banner cache built for event %s: %d slides, %d randoms",
+                 event_id, len(slideshow), len(random_photos))
+    except Exception as e:
+        log.error("Banner cache build error [event %s]: %s", event_id, e)
+    finally:
+        _banner_building.discard(event_id)
 
 # ---------------------------------------------------------------------------
-# GUEST — BANNER PHOTOS (slideshow + random side columns)
+# GUEST — BANNER PHOTOS
 # ---------------------------------------------------------------------------
 @app.get("/api/event/{event_id}/banner-photos")
 async def get_banner_photos(event_id: str):
     """
-    Returns slideshow photos + random photos for side columns.
-    Results are cached for 5 minutes to avoid slow Drive API calls.
+    Returns instantly from cache.
+    If cache is empty, triggers background build and returns empty.
+    Guest page polls this endpoint until data arrives.
     """
     event = get_event(event_id)
     if not event:
@@ -211,47 +255,17 @@ async def get_banner_photos(event_id: str):
 
     drive_folder_id = event.get("drive_folder_id", "")
     if not drive_folder_id:
-        return {"slideshow": [], "random": []}
+        return {"slideshow": [], "random": [], "ready": False}
 
-    # Return from cache if fresh
-    cached = get_banner_cache(event_id)
-    if cached:
-        return {"slideshow": cached["slideshow"], "random": cached["random"]}
+    cached = _banner_cache.get(event_id)
+    if cached and (time.time() - cached["cached_at"]) < BANNER_CACHE_TTL:
+        return {"slideshow": cached["slideshow"], "random": cached["random"], "ready": True}
 
-    import random as rnd
+    # Not cached yet — trigger background build and return empty immediately
+    t = threading.Thread(target=_build_banner_cache_bg, args=(event_id, event), daemon=True)
+    t.start()
 
-    # ── List ALL files once (one API call) ──
-    all_files = drive.list_folder(drive_folder_id)
-    file_map  = {f["name"]: f["id"] for f in all_files}
-
-    # ── Slideshow: resolve selected filenames ──
-    slideshow_filenames = event.get("slideshow_photos", [])
-    slideshow = []
-    for filename in slideshow_filenames[:5]:
-        fid = file_map.get(filename)
-        if fid:
-            slideshow.append({
-                "filename":  filename,
-                "thumb_url": f"/api/photo/{fid}?size=thumb",
-                "full_url":  f"/api/photo/{fid}?size=full",
-            })
-
-    # ── Random: shuffle and take up to 24 for side columns ──
-    shuffled = list(all_files)
-    rnd.shuffle(shuffled)
-    random_photos = [
-        {"filename": f["name"], "thumb_url": f"/api/photo/{f['id']}?size=thumb"}
-        for f in shuffled[:24]
-    ]
-
-    # Cache result
-    _banner_cache[event_id] = {
-        "slideshow":  slideshow,
-        "random":     random_photos,
-        "cached_at":  time.time(),
-    }
-
-    return {"slideshow": slideshow, "random": random_photos}
+    return {"slideshow": [], "random": [], "ready": False}
 
 
 # ---------------------------------------------------------------------------
