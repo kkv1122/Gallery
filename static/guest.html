@@ -1248,52 +1248,61 @@ async function loadBannerPhotos() {
     const res  = await fetch('/api/event/' + EVENT_ID + '/banner-photos');
     const data = await res.json();
 
-    // Center slideshow
-    const track = document.getElementById('slide-track');
-    const dots  = document.getElementById('slide-dots');
-    slides = data.slideshow || [];
-
-    if (slides.length === 0) {
-      // Hide center placeholder
-      track.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.2);font-family:var(--serif);font-size:1.2rem">No slideshow photos set</div>';
-    } else {
-      track.innerHTML = slides.map((p,i) => `
-        <div class="slide ${i===0?'active':''}" id="slide-${i}">
-          <img src="${p.thumb_url}" alt="Slide ${i+1}"
-               oncontextmenu="return false" draggable="false"
-               onerror="this.style.opacity=0.2">
-        </div>`).join('');
-
-      dots.innerHTML = slides.map((_,i) => `
-        <button class="slide-dot ${i===0?'active':''}" onclick="goSlide(${i})"></button>`).join('');
-
-      // Auto advance
-      slideTimer = setInterval(() => slideNext(), 6000);  // 6 seconds between slides
+    if (!data.ready) {
+      // Cache not ready yet — poll again in 3 seconds
+      setTimeout(loadBannerPhotos, 3000);
+      return;
     }
 
-    // Side columns — duplicate for infinite scroll
-    const random = data.random || [];
-    if (random.length > 0) {
-      const half    = Math.ceil(random.length / 2);
-      const leftSet  = random.slice(0, half);
-      const rightSet = random.slice(half);
-
-      function buildColumn(photos) {
-        const doubled = [...photos, ...photos]; // duplicate for seamless loop
-        return doubled.map(p =>
-          `<img class="side-photo" src="${p.thumb_url}" alt=""
-                loading="lazy"
-                oncontextmenu="return false" draggable="false"
-                onerror="this.style.opacity=0">`
-        ).join('');
-      }
-
-      document.getElementById('side-left').innerHTML  = buildColumn(leftSet);
-      document.getElementById('side-right').innerHTML = buildColumn(rightSet);
-    }
+    applyBannerPhotos(data);
 
   } catch(err) {
     console.log('Banner photos load error:', err);
+    setTimeout(loadBannerPhotos, 5000);
+  }
+}
+
+function applyBannerPhotos(data) {
+  // ── Center slideshow ──
+  const track = document.getElementById('slide-track');
+  const dots  = document.getElementById('slide-dots');
+  slides = data.slideshow || [];
+
+  if (slides.length > 0) {
+    track.innerHTML = slides.map((p,i) => `
+      <div class="slide ${i===0?'active':''}" id="slide-${i}">
+        <img src="${p.thumb_url}" alt="Slide ${i+1}"
+             loading="lazy"
+             oncontextmenu="return false" draggable="false"
+             onerror="this.style.opacity=0.2">
+      </div>`).join('');
+
+    dots.innerHTML = slides.map((_,i) => `
+      <button class="slide-dot ${i===0?'active':''}" onclick="goSlide(${i})"></button>`).join('');
+
+    if (slideTimer) clearInterval(slideTimer);
+    slideTimer = setInterval(() => slideNext(), 6000);
+  }
+
+  // ── Side columns ──
+  const random = data.random || [];
+  if (random.length > 0) {
+    const half     = Math.ceil(random.length / 2);
+    const leftSet  = random.slice(0, half);
+    const rightSet = random.slice(half);
+
+    function buildColumn(photos) {
+      const doubled = [...photos, ...photos];
+      return doubled.map(p =>
+        `<img class="side-photo" src="${p.thumb_url}" alt=""
+              loading="lazy"
+              oncontextmenu="return false" draggable="false"
+              onerror="this.style.opacity=0">`
+      ).join('');
+    }
+
+    document.getElementById('side-left').innerHTML  = buildColumn(leftSet);
+    document.getElementById('side-right').innerHTML = buildColumn(rightSet);
   }
 }
 
@@ -1351,7 +1360,8 @@ async function init() {
     document.getElementById('photo-count').textContent = data.photo_count ? data.photo_count + ' photos' : '';
     document.getElementById('page-loader').classList.add('hidden');
     document.getElementById('main-content').style.display = 'block';
-    loadBannerPhotos();
+    // Load banner photos in background — dont block page
+    setTimeout(() => loadBannerPhotos(), 100);
   } catch(err) { showError(err.message); }
 }
 
