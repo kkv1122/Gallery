@@ -185,14 +185,25 @@ async def get_event_info(event_id: str):
     }
 
 # ---------------------------------------------------------------------------
+# BANNER PHOTO CACHE  (avoid repeated Drive API calls)
+# ---------------------------------------------------------------------------
+_banner_cache: dict = {}   # event_id → {slideshow, random, cached_at}
+BANNER_CACHE_TTL = 300     # 5 minutes
+
+def get_banner_cache(event_id: str):
+    entry = _banner_cache.get(event_id)
+    if entry and (time.time() - entry["cached_at"]) < BANNER_CACHE_TTL:
+        return entry
+    return None
+
+# ---------------------------------------------------------------------------
 # GUEST — BANNER PHOTOS (slideshow + random side columns)
 # ---------------------------------------------------------------------------
 @app.get("/api/event/{event_id}/banner-photos")
 async def get_banner_photos(event_id: str):
     """
-    Returns:
-    - slideshow: up to 5 selected photos (by filename from admin)
-    - random: up to 20 random photos from Drive for side columns
+    Returns slideshow photos + random photos for side columns.
+    Results are cached for 5 minutes to avoid slow Drive API calls.
     """
     event = get_event(event_id)
     if not event:
@@ -202,11 +213,22 @@ async def get_banner_photos(event_id: str):
     if not drive_folder_id:
         return {"slideshow": [], "random": []}
 
-    # ── Slideshow photos (admin-selected filenames) ──
-    slideshow_filenames = event.get("slideshow_photos", [])  # list of 5 filenames
+    # Return from cache if fresh
+    cached = get_banner_cache(event_id)
+    if cached:
+        return {"slideshow": cached["slideshow"], "random": cached["random"]}
+
+    import random as rnd
+
+    # ── List ALL files once (one API call) ──
+    all_files = drive.list_folder(drive_folder_id)
+    file_map  = {f["name"]: f["id"] for f in all_files}
+
+    # ── Slideshow: resolve selected filenames ──
+    slideshow_filenames = event.get("slideshow_photos", [])
     slideshow = []
     for filename in slideshow_filenames[:5]:
-        fid = drive.search_file_by_name(drive_folder_id, filename)
+        fid = file_map.get(filename)
         if fid:
             slideshow.append({
                 "filename":  filename,
@@ -214,16 +236,20 @@ async def get_banner_photos(event_id: str):
                 "full_url":  f"/api/photo/{fid}?size=full",
             })
 
-    # ── Random photos from Drive for side columns ──
-    import random
-    all_files = drive.list_folder(drive_folder_id)
-    random.shuffle(all_files)
-    random_photos = []
-    for f in all_files[:30]:
-        random_photos.append({
-            "filename":  f["name"],
-            "thumb_url": f"/api/photo/{f['id']}?size=thumb",
-        })
+    # ── Random: shuffle and take up to 24 for side columns ──
+    shuffled = list(all_files)
+    rnd.shuffle(shuffled)
+    random_photos = [
+        {"filename": f["name"], "thumb_url": f"/api/photo/{f['id']}?size=thumb"}
+        for f in shuffled[:24]
+    ]
+
+    # Cache result
+    _banner_cache[event_id] = {
+        "slideshow":  slideshow,
+        "random":     random_photos,
+        "cached_at":  time.time(),
+    }
 
     return {"slideshow": slideshow, "random": random_photos}
 
@@ -364,16 +390,43 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
     return {"count": len(results), "photos": results}
 
 # ---------------------------------------------------------------------------
+# PHOTO CACHE  (thumbnails only — avoid re-downloading)
+# ---------------------------------------------------------------------------
+_thumb_cache: dict = {}    # drive_file_id → bytes
+THUMB_CACHE_MAX = 200      # max thumbnails to keep in memory
+
+# ---------------------------------------------------------------------------
 # PHOTO STREAMING FROM DRIVE
 # ---------------------------------------------------------------------------
 @app.get("/api/photo/{drive_file_id}")
 async def stream_photo(drive_file_id: str, size: str = "full"):
     try:
+        cache_key = f"{drive_file_id}_{size}"
+
+        # Serve thumbnail from memory cache
+        if size == "thumb" and cache_key in _thumb_cache:
+            return StreamingResponse(
+                io.BytesIO(_thumb_cache[cache_key]),
+                media_type="image/jpeg",
+                headers={"Cache-Control": "public, max-age=86400"}
+            )
+
         img_bytes, mime = drive.download_file(drive_file_id, size=size)
-        headers = {}
+
+        # Cache thumbnails in memory
+        if size == "thumb":
+            if len(_thumb_cache) >= THUMB_CACHE_MAX:
+                # Evict oldest entry
+                oldest = next(iter(_thumb_cache))
+                del _thumb_cache[oldest]
+            _thumb_cache[cache_key] = img_bytes
+
+        headers = {"Cache-Control": "public, max-age=86400"}
         if size == "full":
             headers["Content-Disposition"] = f'attachment; filename="photo_{drive_file_id[:8]}.jpg"'
+
         return StreamingResponse(io.BytesIO(img_bytes), media_type=mime, headers=headers)
+
     except Exception as e:
         log.error("Drive stream error [%s]: %s", drive_file_id, e)
         raise HTTPException(status_code=404, detail="Photo not found.")
