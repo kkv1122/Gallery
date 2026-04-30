@@ -9,7 +9,7 @@ from googleapiclient.http import MediaIoBaseDownload
 log = logging.getLogger("drive-helper")
 
 SCOPES      = ["https://www.googleapis.com/auth/drive.readonly"]
-THUMB_SIZE  = (600, 600)
+THUMB_SIZE  = (400, 400)   # smaller = faster loading
 SA_KEY_FILE = os.environ.get("GOOGLE_SA_KEY", "service_account.json")
 
 
@@ -103,7 +103,7 @@ class DriveHelper:
             img = Image.open(buffer).convert("RGB")
             img.thumbnail(THUMB_SIZE, Image.LANCZOS)
             out = io.BytesIO()
-            img.save(out, format="JPEG", quality=82)
+            img.save(out, format="JPEG", quality=72, optimize=True)
             return out.getvalue(), "image/jpeg"
 
         return buffer.getvalue(), "image/jpeg"
