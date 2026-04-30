@@ -169,12 +169,66 @@ async def get_event_info(event_id: str):
     expiry = event.get("expiry", 0)
     if expiry and time.time() > expiry:
         return JSONResponse({"expired": True, "name": event.get("name", "")})
+    cache = get_event_cache(event_id)
+    if not cache:
+        load_pkl_for_event(event_id)
+        cache = get_event_cache(event_id)
+
     return {
-        "event_id":   event_id,
-        "name":       event.get("name", ""),
-        "event_date": event.get("event_date", ""),
-        "expired":    False,
+        "event_id":    event_id,
+        "name":        event.get("name", ""),
+        "event_date":  event.get("event_date", ""),
+        "expired":     False,
+        "banner_url":  event.get("banner_url", ""),
+        "has_pin":     bool(event.get("pin", "")),
+        "photo_count": len(set(cache["filenames"].values())) if cache else 0,
     }
+
+# ---------------------------------------------------------------------------
+# GUEST — VERIFY PIN
+# ---------------------------------------------------------------------------
+class PinRequest(BaseModel):
+    pin: str
+
+@app.post("/api/event/{event_id}/verify-pin")
+async def verify_pin(event_id: str, req: PinRequest):
+    """Verify event PIN and return photo list if correct."""
+    event = get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found.")
+
+    correct_pin = str(event.get("pin", "")).strip()
+    if not correct_pin:
+        raise HTTPException(status_code=400, detail="No PIN set for this event.")
+
+    if req.pin.strip() != correct_pin:
+        return JSONResponse({"valid": False})
+
+    # Return all photos for this event
+    cache = get_event_cache(event_id)
+    if not cache:
+        load_pkl_for_event(event_id)
+        cache = get_event_cache(event_id)
+
+    drive_folder_id = event.get("drive_folder_id", "")
+    photos = []
+
+    if cache and drive_folder_id:
+        seen = set()
+        for photo_id, filename in cache["filenames"].items():
+            if filename in seen:
+                continue
+            seen.add(filename)
+            drive_file_id = drive.search_file_by_name(drive_folder_id, filename)
+            if drive_file_id:
+                photos.append({
+                    "filename":     filename,
+                    "thumbnail":    f"/api/photo/{drive_file_id}?size=thumb",
+                    "download_url": f"/api/photo/{drive_file_id}?size=full",
+                })
+
+    return {"valid": True, "photos": photos}
+
 
 # ---------------------------------------------------------------------------
 # GUEST — SEARCH
@@ -343,6 +397,38 @@ async def set_drive_folder(event_id: str, req: SetDriveFolderRequest, request: R
     return {"event_id": event_id, "drive_folder_id": req.drive_folder_id, "message": "Drive folder linked."}
 
 # ---------------------------------------------------------------------------
+# ADMIN — SET BANNER URL
+# ---------------------------------------------------------------------------
+class SetBannerRequest(BaseModel):
+    banner_url: str
+
+@app.post("/api/admin/events/{event_id}/banner")
+async def set_banner(event_id: str, req: SetBannerRequest, request: Request):
+    require_admin(request)
+    events = load_events()
+    if event_id not in events:
+        raise HTTPException(status_code=404, detail="Event not found.")
+    events[event_id]["banner_url"] = req.banner_url
+    save_events(events)
+    return {"event_id": event_id, "banner_url": req.banner_url, "message": "Banner updated."}
+
+# ---------------------------------------------------------------------------
+# ADMIN — SET PIN
+# ---------------------------------------------------------------------------
+class SetPinRequest(BaseModel):
+    pin: str
+
+@app.post("/api/admin/events/{event_id}/pin")
+async def set_pin(event_id: str, req: SetPinRequest, request: Request):
+    require_admin(request)
+    events = load_events()
+    if event_id not in events:
+        raise HTTPException(status_code=404, detail="Event not found.")
+    events[event_id]["pin"] = req.pin.strip()
+    save_events(events)
+    return {"event_id": event_id, "message": "PIN updated."}
+
+# ---------------------------------------------------------------------------
 # ADMIN — SET EXPIRY
 # ---------------------------------------------------------------------------
 class SetExpiryRequest(BaseModel):
@@ -381,6 +467,8 @@ async def admin_list_events(request: Request):
             "photos":          len(cache["filenames"]) if cache else 0,
             "embeddings":      len(cache["photo_ids"]) if cache else 0,
             "guest_link":      f"/event/{event_id}",
+            "banner_url":      info.get("banner_url", ""),
+            "pin":             info.get("pin", ""),
         })
     result.sort(key=lambda x: x["uploaded_at"], reverse=True)
     return {"events": result}
