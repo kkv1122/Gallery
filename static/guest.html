@@ -102,63 +102,140 @@ header {
 .hero {
   margin-top: 64px;
   position: relative;
-  height: clamp(280px, 50vw, 520px);
+  height: clamp(320px, 55vw, 580px);
+  display: grid;
+  grid-template-columns: 180px 1fr 180px;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  background: var(--ink);
 }
 
-.hero-img {
-  width: 100%; height: 100%;
+@media (max-width: 640px) {
+  .hero { grid-template-columns: 80px 1fr 80px; height: clamp(260px,70vw,400px); }
+}
+
+/* ── SIDE COLUMNS ── */
+.hero-side {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+.side-track {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 4px;
+  position: absolute; left: 0; right: 0;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.side-up   { animation-name: scrollUp; }
+.side-down { animation-name: scrollDown; }
+
+@keyframes scrollUp   { 0%{transform:translateY(0)} 100%{transform:translateY(-50%)} }
+@keyframes scrollDown { 0%{transform:translateY(-50%)} 100%{transform:translateY(0)} }
+
+.side-photo {
+  width: 100%; flex-shrink: 0;
+  aspect-ratio: 2/3;
   object-fit: cover;
+  border-radius: 2px;
   pointer-events: none;
-  filter: brightness(0.85);
-  transform: scale(1.02);
-  transition: transform 8s ease;
+  filter: brightness(0.7);
+  transition: filter 0.3s;
 }
-.hero:hover .hero-img { transform: scale(1.0); }
 
-.hero-overlay {
+/* ── CENTER SLIDESHOW ── */
+.hero-center {
+  position: relative; overflow: hidden;
+  border-left: 2px solid rgba(255,255,255,0.08);
+  border-right: 2px solid rgba(255,255,255,0.08);
+  perspective: 1200px;
+}
+
+.slide-track {
+  position: relative; width: 100%; height: 100%;
+}
+
+.slide {
   position: absolute; inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(10,10,12,0.1) 0%,
-    rgba(10,10,12,0.0) 40%,
-    rgba(10,10,12,0.5) 100%
-  );
+  opacity: 0;
+  transform-origin: left center;
+  transform: rotateY(-180deg);
+  transition: none;
+  backface-visibility: hidden;
+}
+.slide.active {
+  opacity: 1;
+  transform: rotateY(0deg);
+  transition: transform 0.9s cubic-bezier(0.4,0,0.2,1), opacity 0.1s;
+}
+.slide.exit {
+  opacity: 1;
+  transform: rotateY(-180deg);
+  transition: transform 0.9s cubic-bezier(0.4,0,0.2,1), opacity 0.2s 0.7s;
 }
 
-.hero-content {
+.slide img {
+  width: 100%; height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  background: var(--ink);
+}
+
+/* Slide nav dots */
+.slide-dots {
+  position: absolute; bottom: 14px; left: 0; right: 0;
+  display: flex; justify-content: center; gap: 6px; z-index: 10;
+}
+.slide-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+  cursor: pointer; transition: all 0.3s;
+  border: none;
+}
+.slide-dot.active { background: var(--gold); transform: scale(1.3); }
+
+/* Slide nav arrows */
+.slide-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 10;
+  background: rgba(255,255,255,0.1); border: none; cursor: pointer;
+  color: var(--white); font-size: 1.2rem; padding: 10px 12px;
+  backdrop-filter: blur(4px); transition: background 0.2s;
+  border-radius: 2px;
+}
+.slide-arrow:hover { background: rgba(255,255,255,0.2); }
+.slide-prev { left: 10px; }
+.slide-next { right: 10px; }
+
+/* Event info overlay */
+.hero-info {
   position: absolute; bottom: 0; left: 0; right: 0;
-  padding: 32px 40px;
+  background: linear-gradient(transparent, rgba(10,10,12,0.85));
+  padding: 32px 20px 16px;
+  text-align: center; z-index: 5;
 }
 
 .event-label {
-  font-size: 0.65rem;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,0.7);
-  font-family: var(--sans);
-  margin-bottom: 6px;
+  font-size: 0.58rem; letter-spacing: 0.3em; text-transform: uppercase;
+  color: rgba(255,255,255,0.6); font-family: var(--sans); margin-bottom: 4px;
 }
-
 .event-title {
-  font-family: var(--serif);
-  font-size: clamp(1.8rem, 4vw, 3rem);
-  font-weight: 300;
-  color: var(--white);
-  line-height: 1.1;
-  letter-spacing: 0.02em;
+  font-family: var(--serif); font-size: clamp(1.2rem,3vw,2rem);
+  font-weight: 300; color: var(--white); line-height: 1.1; letter-spacing: 0.02em;
+}
+.event-date-tag {
+  display: inline-flex; align-items: center; gap: 5px; margin-top: 6px;
+  font-size: 0.65rem; color: rgba(255,255,255,0.55);
+  letter-spacing: 0.12em; text-transform: uppercase; font-family: var(--sans);
 }
 
-.event-date-tag {
-  display: inline-flex; align-items: center; gap: 6px;
-  margin-top: 10px;
-  font-size: 0.72rem;
-  color: rgba(255,255,255,0.65);
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  font-family: var(--sans);
+/* No banner fallback */
+.hero-nobanner {
+  margin-top: 64px;
+  background: var(--cream);
+  padding: 48px 40px 32px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
 }
 
 /* ── DIVIDER ── */
@@ -520,14 +597,19 @@ header {
 .results-lbl { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
 
 .results-grid {
-  display: grid; grid-template-columns: repeat(2,1fr); gap: 8px;
+  columns: 2; column-gap: 8px;
 }
 .result-item {
-  position:relative; aspect-ratio:4/3; border-radius:2px;
+  position:relative; border-radius:2px;
   overflow:hidden; background:var(--cream); cursor:pointer;
+  break-inside: avoid; margin-bottom: 8px;
 }
-.result-item img { width:100%; height:100%; object-fit:cover; transition: transform 0.4s; }
-.result-item:hover img { transform: scale(1.06); }
+.result-item img {
+  width:100%; height:auto; display:block;
+  object-fit:contain;
+  transition: transform 0.4s;
+}
+.result-item:hover img { transform: scale(1.03); }
 .result-dl {
   position:absolute; bottom:6px; right:6px;
   background:rgba(10,10,12,0.75); color:var(--white);
@@ -605,14 +687,36 @@ img { -webkit-context-menu:none; }
 
   <!-- HERO BANNER -->
   <section class="hero" id="hero-section">
-    <img class="hero-img" id="hero-img" src="" alt="Event"
-         oncontextmenu="return false" draggable="false"/>
-    <div class="hero-overlay"></div>
-    <div class="hero-content">
-      <div class="event-label">KV EvenTech Presents</div>
-      <div class="event-title" id="hero-title">Loading…</div>
-      <div class="event-date-tag" id="hero-date"></div>
+
+    <!-- LEFT COLUMN — scrolls up -->
+    <div class="hero-side">
+      <div class="side-track side-up" id="side-left" style="animation-duration:25s; top:0">
+        <!-- populated by JS -->
+      </div>
     </div>
+
+    <!-- CENTER SLIDESHOW -->
+    <div class="hero-center">
+      <div class="slide-track" id="slide-track">
+        <!-- 5 slides populated by JS -->
+      </div>
+      <button class="slide-arrow slide-prev" onclick="slidePrev()">‹</button>
+      <button class="slide-arrow slide-next" onclick="slideNext()">›</button>
+      <div class="slide-dots" id="slide-dots"></div>
+      <div class="hero-info">
+        <div class="event-label">KV EvenTech Presents</div>
+        <div class="event-title" id="hero-title">Loading…</div>
+        <div class="event-date-tag" id="hero-date"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN — scrolls down -->
+    <div class="hero-side">
+      <div class="side-track side-down" id="side-right" style="animation-duration:30s; top:-50%">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
   </section>
 
   <!-- DIVIDER -->
@@ -803,52 +907,7 @@ let uploadedFile   = null;
 let loadingTimer   = null;
 
 // ── INIT ──────────────────────────────────────────────────────
-async function init() {
-  if (!EVENT_ID) { showError('No event specified in the URL.'); return; }
-
-  try {
-    const res  = await fetch('/api/event/' + EVENT_ID);
-    if (!res.ok) throw new Error('Event not found.');
-    const data = await res.json();
-
-    if (data.expired) {
-      document.getElementById('page-loader').classList.add('hidden');
-      document.getElementById('screen-expired').style.display = 'flex';
-      return;
-    }
-
-    eventData = data;
-
-    // Set header
-    document.getElementById('hero-title').textContent  = data.name || '';
-    document.title = data.name + ' · KV EvenTech';
-    if (data.event_date) {
-      document.getElementById('hero-date').innerHTML = '📅 ' + data.event_date;
-    }
-
-    // Set banner
-    const bannerUrl = data.banner_url || '';
-    const heroImg   = document.getElementById('hero-img');
-    if (bannerUrl) {
-      heroImg.src = bannerUrl;
-    } else {
-      // Hide hero if no banner
-      document.getElementById('hero-section').style.display = 'none';
-    }
-
-    // Show gallery locked state
-    document.getElementById('masonry-grid').style.display = 'none';
-    document.getElementById('gallery-locked').style.display = 'block';
-    document.getElementById('photo-count').textContent = data.photo_count ? data.photo_count + ' photos' : '';
-
-    // Reveal page
-    document.getElementById('page-loader').classList.add('hidden');
-    document.getElementById('main-content').style.display = 'block';
-
-  } catch(err) {
-    showError(err.message);
-  }
-}
+// init() defined below with slideshow support
 
 function showError(msg) {
   document.getElementById('page-loader').classList.add('hidden');
@@ -1175,6 +1234,81 @@ function stopMsgs() { if(loadingTimer){ clearInterval(loadingTimer); loadingTime
 function showErr(id, msg) { const el=document.getElementById(id); if(el){el.textContent=msg;el.classList.add('show');} }
 function hideErr(id)       { const el=document.getElementById(id); if(el) el.classList.remove('show'); }
 
+// ── SLIDESHOW ─────────────────────────────────────────────────
+let slides      = [];
+let slideIndex  = 0;
+let slideTimer  = null;
+
+async function loadBannerPhotos() {
+  try {
+    const res  = await fetch('/api/event/' + EVENT_ID + '/banner-photos');
+    const data = await res.json();
+
+    // Center slideshow
+    const track = document.getElementById('slide-track');
+    const dots  = document.getElementById('slide-dots');
+    slides = data.slideshow || [];
+
+    if (slides.length === 0) {
+      // Hide center placeholder
+      track.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.2);font-family:var(--serif);font-size:1.2rem">No slideshow photos set</div>';
+    } else {
+      track.innerHTML = slides.map((p,i) => `
+        <div class="slide ${i===0?'active':''}" id="slide-${i}">
+          <img src="${p.thumb_url}" alt="Slide ${i+1}"
+               oncontextmenu="return false" draggable="false"
+               onerror="this.style.opacity=0.2">
+        </div>`).join('');
+
+      dots.innerHTML = slides.map((_,i) => `
+        <button class="slide-dot ${i===0?'active':''}" onclick="goSlide(${i})"></button>`).join('');
+
+      // Auto advance
+      slideTimer = setInterval(() => slideNext(), 4500);
+    }
+
+    // Side columns — duplicate for infinite scroll
+    const random = data.random || [];
+    if (random.length > 0) {
+      const half    = Math.ceil(random.length / 2);
+      const leftSet  = random.slice(0, half);
+      const rightSet = random.slice(half);
+
+      function buildColumn(photos) {
+        const doubled = [...photos, ...photos]; // duplicate for seamless loop
+        return doubled.map(p =>
+          `<img class="side-photo" src="${p.thumb_url}" alt=""
+                oncontextmenu="return false" draggable="false"
+                onerror="this.style.display='none">`
+        ).join('');
+      }
+
+      document.getElementById('side-left').innerHTML  = buildColumn(leftSet);
+      document.getElementById('side-right').innerHTML = buildColumn(rightSet);
+    }
+
+  } catch(err) {
+    console.log('Banner photos load error:', err);
+  }
+}
+
+function goSlide(i) {
+  if (!slides.length) return;
+  const prev = document.getElementById('slide-' + slideIndex);
+  if (prev) { prev.classList.remove('active'); prev.classList.add('exit'); setTimeout(() => prev.classList.remove('exit'), 950); }
+  slideIndex = i;
+  const next = document.getElementById('slide-' + slideIndex);
+  if (next) next.classList.add('active');
+  // Update dots
+  document.querySelectorAll('.slide-dot').forEach((d,idx) => d.classList.toggle('active', idx === slideIndex));
+  // Reset timer
+  if (slideTimer) { clearInterval(slideTimer); slideTimer = setInterval(() => slideNext(), 4500); }
+}
+
+function slideNext() { goSlide((slideIndex + 1) % slides.length); }
+function slidePrev() { goSlide((slideIndex - 1 + slides.length) % slides.length); }
+
+// ── KEYBOARD ──────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
   if (e.key==='Escape') {
     closeLb(); closeModal();
@@ -1188,10 +1322,33 @@ document.getElementById('modal-pin').addEventListener('click', e => {
   if (e.target === document.getElementById('modal-pin')) closeModal();
 });
 
-// Hide loader after transition
 document.getElementById('page-loader').addEventListener('transitionend', function() {
   if (this.classList.contains('hidden')) this.style.display = 'none';
 });
+
+async function init() {
+  if (!EVENT_ID) { showError('No event specified in the URL.'); return; }
+  try {
+    const res  = await fetch('/api/event/' + EVENT_ID);
+    if (!res.ok) throw new Error('Event not found.');
+    const data = await res.json();
+    if (data.expired) {
+      document.getElementById('page-loader').classList.add('hidden');
+      document.getElementById('screen-expired').style.display = 'flex';
+      return;
+    }
+    eventData = data;
+    document.getElementById('hero-title').textContent = data.name || '';
+    document.title = data.name + ' · KV EvenTech';
+    if (data.event_date) document.getElementById('hero-date').innerHTML = '📅 ' + data.event_date;
+    document.getElementById('masonry-grid').style.display = 'none';
+    document.getElementById('gallery-locked').style.display = 'block';
+    document.getElementById('photo-count').textContent = data.photo_count ? data.photo_count + ' photos' : '';
+    document.getElementById('page-loader').classList.add('hidden');
+    document.getElementById('main-content').style.display = 'block';
+    loadBannerPhotos();
+  } catch(err) { showError(err.message); }
+}
 
 init();
 </script>
