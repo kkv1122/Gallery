@@ -64,10 +64,10 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
 .tag.red{color:var(--danger);border-color:rgba(232,74,74,.3);background:rgba(232,74,74,.06);}
 .tag.teal{color:var(--accent2);border-color:rgba(74,232,200,.3);background:rgba(74,232,200,.06);}
 .event-actions{display:flex;gap:6px;flex-shrink:0;}
-.drive-row{border-top:1px solid var(--border);padding-top:12px;margin-top:12px;}
+.drive-row{display:flex;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
 .drive-input{flex:1;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:var(--mono);font-size:.76rem;outline:none;transition:border-color .2s;}
 .drive-input:focus{border-color:var(--accent2);}
-.drive-label{font-size:.7rem;color:var(--muted);white-space:nowrap;font-family:var(--mono);min-width:110px;}
+.drive-label{font-size:.7rem;color:var(--muted);white-space:nowrap;font-family:var(--mono);}
 .form-label{display:block;font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-family:var(--mono);}
 .form-input{width:100%;padding:9px 13px;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:var(--head);font-size:.86rem;outline:none;transition:border-color .2s;}
 .form-input:focus{border-color:var(--accent);}
@@ -119,10 +119,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
     <div class="page active" id="page-events">
       <div class="page-header">
         <div class="page-title">Events <span>↗</span></div>
-        <div style="display:flex; gap:10px;">
-          <button class="btn btn-primary" onclick="openCreateModal()">➕ Create Event</button>
-          <button class="btn btn-ghost" onclick="loadEvents()">↺ Refresh</button>
-        </div>
+        <button class="btn btn-ghost" onclick="loadEvents()">↺ Refresh</button>
       </div>
       <div class="stats-row">
         <div class="stat-card"><div class="stat-val" id="stat-events">—</div><div class="stat-label">Total Events</div></div>
@@ -143,7 +140,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
           📋 <strong>Steps:</strong><br>
           1. Export <code>.pkl</code> from your local admin panel<br>
           2. Upload it here → event is created automatically<br>
-          3. Go to Events → paste the Google Drive folder ID, Banner URL & PIN<br>
+          3. Go to Events → paste the Google Drive folder ID<br>
           4. Share the guest link or QR code
         </div>
         <div class="upload-zone" id="upload-zone">
@@ -167,39 +164,6 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;ba
     </div>
 
   </main>
-</div>
-
-<!-- CREATE EVENT MODAL -->
-<div class="modal-overlay" id="modal-create">
-  <div class="modal">
-    <div class="modal-title">Create New Event</div>
-    <div style="text-align:left; margin-bottom:12px;">
-      <label class="form-label">Event Name <span style="color:var(--danger)">*</span></label>
-      <input type="text" id="create-name" class="form-input" placeholder="e.g., John & Jane Wedding" />
-    </div>
-    <div style="text-align:left; margin-bottom:12px;">
-      <label class="form-label">Event Date</label>
-      <input type="text" id="create-date" class="form-input" placeholder="e.g., October 12, 2026" />
-    </div>
-    <div style="text-align:left; margin-bottom:12px;">
-      <label class="form-label">Drive Folder ID</label>
-      <input type="text" id="create-drive" class="form-input" placeholder="Google Drive Folder ID" />
-    </div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
-      <div style="text-align:left;">
-        <label class="form-label">Banner URL</label>
-        <input type="text" id="create-banner" class="form-input" placeholder="https://..." />
-      </div>
-      <div style="text-align:left;">
-        <label class="form-label">PIN</label>
-        <input type="text" id="create-pin" class="form-input" placeholder="e.g., 1234" />
-      </div>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeModal('modal-create')">Cancel</button>
-      <button class="btn btn-primary" onclick="submitCreateEvent()">Create Event</button>
-    </div>
-  </div>
 </div>
 
 <!-- QR MODAL -->
@@ -270,41 +234,6 @@ async function apiFetch(method, path, body = null) {
   return data;
 }
 
-// ── CREATE EVENT ─────────────────────────────────────────────
-function openCreateModal() {
-  document.getElementById('create-name').value = '';
-  document.getElementById('create-date').value = '';
-  document.getElementById('create-drive').value = '';
-  document.getElementById('create-banner').value = '';
-  document.getElementById('create-pin').value = '';
-  document.getElementById('modal-create').classList.add('open');
-}
-
-async function submitCreateEvent() {
-  const name = document.getElementById('create-name').value.trim();
-  if (!name) { toast('Event name is required.', 'error'); return; }
-  const date = document.getElementById('create-date').value.trim();
-  const drive = document.getElementById('create-drive').value.trim();
-  const banner = document.getElementById('create-banner').value.trim();
-  const pin = document.getElementById('create-pin').value.trim();
-
-  try {
-    // Calls your backend to create an event manually
-    await apiFetch('POST', '/api/admin/events', {
-      name: name,
-      event_date: date,
-      drive_folder_id: drive,
-      banner_url: banner,
-      pin: pin
-    });
-    closeModal('modal-create');
-    toast('Event created successfully! ✅', 'success');
-    loadEvents();
-  } catch(err) {
-    toast(err.message, 'error');
-  }
-}
-
 // ── EVENTS ───────────────────────────────────────────────────
 async function loadEvents() {
   const el = document.getElementById('events-list');
@@ -331,8 +260,9 @@ async function loadEvents() {
               ${e.event_date ? '<span class="tag">📅 ' + e.event_date + '</span>' : ''}
               <span class="tag green">📸 ${e.photos} photos</span>
               <span class="tag amber">👤 ${e.embeddings} embeddings</span>
-              ${e.drive_folder_id ? '<span class="tag teal">✅ Drive linked</span>' : '<span class="tag red">⚠ Drive not set</span>'}
-              ${e.pin ? '<span class="tag teal">🔒 PIN Set</span>' : '<span class="tag amber">🔓 No PIN</span>'}
+              ${e.drive_folder_id
+                ? '<span class="tag teal">✅ Drive linked</span>'
+                : '<span class="tag red">⚠ Drive not set</span>'}
               ${e.expired ? '<span class="tag red">⏰ Expired</span>' : '<span class="tag green">● Active</span>'}
             </div>
           </div>
@@ -342,20 +272,32 @@ async function loadEvents() {
           </div>
         </div>
 
-        <!-- Drive, Banner, and PIN Configuration Row -->
-        <div class="drive-row" style="display:flex; flex-direction:column; gap:10px;">
-          <div style="display:flex; gap:8px; align-items:center;">
-            <span class="drive-label">📁 Drive Folder ID:</span>
-            <input class="drive-input" id="drive-${e.event_id}" value="${esc(e.drive_folder_id || '')}" placeholder="Paste Google Drive folder ID"/>
-          </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <span class="drive-label">🖼 Banner URL:</span>
-            <input class="drive-input" id="banner-${e.event_id}" value="${esc(e.banner_url || '')}" placeholder="Direct link to event banner image"/>
-            
-            <span class="drive-label" style="min-width:auto; margin-left:10px;">🔒 PIN:</span>
-            <input class="drive-input" id="pin-${e.event_id}" type="text" value="${esc(e.pin || '')}" placeholder="1234" style="max-width:100px; text-align:center;"/>
-          </div>
-          <button class="btn btn-teal btn-sm" style="align-self:flex-end; margin-top:4px;" onclick="saveEventSettings('${e.event_id}')">💾 Save Settings</button>
+        <!-- Drive folder row -->
+        <div class="drive-row">
+          <span class="drive-label">📁 Drive Folder ID:</span>
+          <input class="drive-input" id="drive-${e.event_id}"
+                 value="${esc(e.drive_folder_id || '')}"
+                 placeholder="Paste Google Drive folder ID here"/>
+          <button class="btn btn-teal btn-sm" onclick="saveDriveFolder('${e.event_id}')">Save</button>
+        </div>
+
+        <!-- Banner URL row -->
+        <div class="drive-row" style="margin-top:8px">
+          <span class="drive-label">🖼 Banner URL:</span>
+          <input class="drive-input" id="banner-${e.event_id}"
+                 value="${esc(e.banner_url || '')}"
+                 placeholder="https://... image URL for event banner"/>
+          <button class="btn btn-teal btn-sm" onclick="saveBanner('${e.event_id}')">Save</button>
+        </div>
+
+        <!-- PIN row -->
+        <div class="drive-row" style="margin-top:8px">
+          <span class="drive-label">🔑 Gallery PIN:</span>
+          <input class="drive-input" id="pin-${e.event_id}"
+                 value="${esc(e.pin || '')}"
+                 placeholder="4-digit PIN for gallery access"
+                 maxlength="4" style="max-width:140px"/>
+          <button class="btn btn-teal btn-sm" onclick="savePin('${e.event_id}')">Save</button>
         </div>
       </div>`).join('') + '</div>';
 
@@ -364,19 +306,13 @@ async function loadEvents() {
   }
 }
 
-// ── SAVE EVENT SETTINGS ───────────────────────────────────────
-async function saveEventSettings(eventId) {
+// ── SAVE DRIVE FOLDER ─────────────────────────────────────────
+async function saveDriveFolder(eventId) {
   const folderId = document.getElementById('drive-' + eventId).value.trim();
-  const bannerUrl = document.getElementById('banner-' + eventId).value.trim();
-  const pin = document.getElementById('pin-' + eventId).value.trim();
-
+  if (!folderId) { toast('Paste the Drive folder ID first.', 'error'); return; }
   try {
-    await apiFetch('POST', '/api/admin/events/' + eventId + '/settings', { 
-      drive_folder_id: folderId,
-      banner_url: bannerUrl,
-      pin: pin
-    });
-    toast('Event settings updated! ✅', 'success');
+    await apiFetch('POST', '/api/admin/events/' + eventId + '/drive-folder', { drive_folder_id: folderId });
+    toast('Drive folder linked! ✅', 'success');
     loadEvents();
   } catch(err) { toast(err.message, 'error'); }
 }
@@ -387,12 +323,12 @@ zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add(
 zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
 zone.addEventListener('drop', e => {
   e.preventDefault(); zone.classList.remove('dragover');
-  const file = e.dataTransfer.files;
+  const file = e.dataTransfer.files[0];
   if (file) uploadPkl(file);
 });
 
 function handlePklSelect(input) {
-  const file = input.files;
+  const file = input.files[0];
   if (file) uploadPkl(file);
 }
 
@@ -420,7 +356,7 @@ async function uploadPkl(file) {
         <div style="font-weight:700;color:var(--success);margin-bottom:8px">✅ ${esc(data.name)} uploaded!</div>
         <div style="font-size:.78rem;color:var(--muted);margin-bottom:12px">${data.photos} photos · ${data.embeddings} embeddings</div>
         <div style="background:rgba(232,74,74,.08);border:1px solid rgba(232,74,74,.2);border-radius:8px;padding:10px 14px;font-size:.78rem;color:var(--danger);margin-bottom:12px">
-          ⚠ Next step: Go to <strong>Events</strong> and paste your Google Drive folder ID, Banner URL, and PIN.
+          ⚠ Next step: Go to <strong>Events</strong> and paste your Google Drive folder ID to link photos.
         </div>
         <div class="link-box">${guestLink}</div>
         <div style="display:flex;gap:8px">
@@ -429,7 +365,7 @@ async function uploadPkl(file) {
         </div>
       </div>`;
 
-    toast('PKL uploaded! Now configure your event settings.', 'success');
+    toast('PKL uploaded! Now link your Drive folder.', 'success');
     resetUploadZone();
   } catch(err) {
     toast(err.message, 'error');
@@ -439,6 +375,25 @@ async function uploadPkl(file) {
 
 function resetUploadZone() {
   zone.innerHTML = '<input type="file" id="pkl-input" accept=".pkl" onchange="handlePklSelect(this)"/><div class="upload-icon">📦</div><div class="upload-text"><strong>Tap to choose .pkl file</strong><br>or drag and drop here</div>';
+}
+
+// ── SAVE BANNER ──────────────────────────────────────────────
+async function saveBanner(eventId) {
+  const url = document.getElementById('banner-' + eventId).value.trim();
+  try {
+    await apiFetch('POST', '/api/admin/events/' + eventId + '/banner', { banner_url: url });
+    toast('Banner URL saved! ✅', 'success');
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+// ── SAVE PIN ──────────────────────────────────────────────────
+async function savePin(eventId) {
+  const pin = document.getElementById('pin-' + eventId).value.trim();
+  if (pin && !/^\d{4}$/.test(pin)) { toast('PIN must be exactly 4 digits.', 'error'); return; }
+  try {
+    await apiFetch('POST', '/api/admin/events/' + eventId + '/pin', { pin });
+    toast('PIN saved! ✅', 'success');
+  } catch(err) { toast(err.message, 'error'); }
 }
 
 // ── QR CODE ───────────────────────────────────────────────────
