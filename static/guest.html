@@ -160,19 +160,23 @@ header {
   position: absolute; inset: 0;
   opacity: 0;
   transform-origin: left center;
-  transform: rotateY(-180deg);
+  transform: rotateY(-90deg) scale(0.95);
   transition: none;
   backface-visibility: hidden;
 }
 .slide.active {
   opacity: 1;
-  transform: rotateY(0deg);
-  transition: transform 0.9s cubic-bezier(0.4,0,0.2,1), opacity 0.1s;
+  transform: rotateY(0deg) scale(1);
+  transition:
+    transform 1.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 0.3s ease;
 }
 .slide.exit {
-  opacity: 1;
-  transform: rotateY(-180deg);
-  transition: transform 0.9s cubic-bezier(0.4,0,0.2,1), opacity 0.2s 0.7s;
+  opacity: 0;
+  transform: rotateY(90deg) scale(0.95);
+  transition:
+    transform 1.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    opacity 0.4s ease 1s;
 }
 
 .slide img {
@@ -690,7 +694,7 @@ img { -webkit-context-menu:none; }
 
     <!-- LEFT COLUMN — scrolls up -->
     <div class="hero-side">
-      <div class="side-track side-up" id="side-left" style="animation-duration:25s; top:0">
+      <div class="side-track side-up" id="side-left" style="animation-duration:45s; top:0">
         <!-- populated by JS -->
       </div>
     </div>
@@ -712,7 +716,7 @@ img { -webkit-context-menu:none; }
 
     <!-- RIGHT COLUMN — scrolls down -->
     <div class="hero-side">
-      <div class="side-track side-down" id="side-right" style="animation-duration:30s; top:-50%">
+      <div class="side-track side-down" id="side-right" style="animation-duration:55s; top:-50%">
         <!-- populated by JS -->
       </div>
     </div>
@@ -1264,7 +1268,7 @@ async function loadBannerPhotos() {
         <button class="slide-dot ${i===0?'active':''}" onclick="goSlide(${i})"></button>`).join('');
 
       // Auto advance
-      slideTimer = setInterval(() => slideNext(), 4500);
+      slideTimer = setInterval(() => slideNext(), 6000);  // 6 seconds between slides
     }
 
     // Side columns — duplicate for infinite scroll
@@ -1278,8 +1282,9 @@ async function loadBannerPhotos() {
         const doubled = [...photos, ...photos]; // duplicate for seamless loop
         return doubled.map(p =>
           `<img class="side-photo" src="${p.thumb_url}" alt=""
+                loading="lazy"
                 oncontextmenu="return false" draggable="false"
-                onerror="this.style.display='none">`
+                onerror="this.style.opacity=0">`
         ).join('');
       }
 
@@ -1302,7 +1307,7 @@ function goSlide(i) {
   // Update dots
   document.querySelectorAll('.slide-dot').forEach((d,idx) => d.classList.toggle('active', idx === slideIndex));
   // Reset timer
-  if (slideTimer) { clearInterval(slideTimer); slideTimer = setInterval(() => slideNext(), 4500); }
+  if (slideTimer) { clearInterval(slideTimer); slideTimer = setInterval(() => slideNext(), 6000);  // 6 seconds between slides }
 }
 
 function slideNext() { goSlide((slideIndex + 1) % slides.length); }
