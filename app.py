@@ -185,6 +185,50 @@ async def get_event_info(event_id: str):
     }
 
 # ---------------------------------------------------------------------------
+# GUEST — BANNER PHOTOS (slideshow + random side columns)
+# ---------------------------------------------------------------------------
+@app.get("/api/event/{event_id}/banner-photos")
+async def get_banner_photos(event_id: str):
+    """
+    Returns:
+    - slideshow: up to 5 selected photos (by filename from admin)
+    - random: up to 20 random photos from Drive for side columns
+    """
+    event = get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found.")
+
+    drive_folder_id = event.get("drive_folder_id", "")
+    if not drive_folder_id:
+        return {"slideshow": [], "random": []}
+
+    # ── Slideshow photos (admin-selected filenames) ──
+    slideshow_filenames = event.get("slideshow_photos", [])  # list of 5 filenames
+    slideshow = []
+    for filename in slideshow_filenames[:5]:
+        fid = drive.search_file_by_name(drive_folder_id, filename)
+        if fid:
+            slideshow.append({
+                "filename":  filename,
+                "thumb_url": f"/api/photo/{fid}?size=thumb",
+                "full_url":  f"/api/photo/{fid}?size=full",
+            })
+
+    # ── Random photos from Drive for side columns ──
+    import random
+    all_files = drive.list_folder(drive_folder_id)
+    random.shuffle(all_files)
+    random_photos = []
+    for f in all_files[:30]:
+        random_photos.append({
+            "filename":  f["name"],
+            "thumb_url": f"/api/photo/{f['id']}?size=thumb",
+        })
+
+    return {"slideshow": slideshow, "random": random_photos}
+
+
+# ---------------------------------------------------------------------------
 # GUEST — VERIFY PIN
 # ---------------------------------------------------------------------------
 class PinRequest(BaseModel):
@@ -397,10 +441,11 @@ async def set_drive_folder(event_id: str, req: SetDriveFolderRequest, request: R
     return {"event_id": event_id, "drive_folder_id": req.drive_folder_id, "message": "Drive folder linked."}
 
 # ---------------------------------------------------------------------------
-# ADMIN — SET BANNER URL
+# ADMIN — SET BANNER / SLIDESHOW PHOTOS
 # ---------------------------------------------------------------------------
 class SetBannerRequest(BaseModel):
-    banner_url: str
+    banner_url:       str = ""
+    slideshow_photos: list[str] = []  # list of up to 5 filenames
 
 @app.post("/api/admin/events/{event_id}/banner")
 async def set_banner(event_id: str, req: SetBannerRequest, request: Request):
@@ -408,9 +453,10 @@ async def set_banner(event_id: str, req: SetBannerRequest, request: Request):
     events = load_events()
     if event_id not in events:
         raise HTTPException(status_code=404, detail="Event not found.")
-    events[event_id]["banner_url"] = req.banner_url
+    events[event_id]["banner_url"]       = req.banner_url
+    events[event_id]["slideshow_photos"] = req.slideshow_photos[:5]
     save_events(events)
-    return {"event_id": event_id, "banner_url": req.banner_url, "message": "Banner updated."}
+    return {"event_id": event_id, "message": "Banner updated."}
 
 # ---------------------------------------------------------------------------
 # ADMIN — SET PIN
@@ -467,8 +513,9 @@ async def admin_list_events(request: Request):
             "photos":          len(cache["filenames"]) if cache else 0,
             "embeddings":      len(cache["photo_ids"]) if cache else 0,
             "guest_link":      f"/event/{event_id}",
-            "banner_url":      info.get("banner_url", ""),
-            "pin":             info.get("pin", ""),
+            "banner_url":       info.get("banner_url", ""),
+            "pin":              info.get("pin", ""),
+            "slideshow_photos": info.get("slideshow_photos", []),
         })
     result.sort(key=lambda x: x["uploaded_at"], reverse=True)
     return {"events": result}
