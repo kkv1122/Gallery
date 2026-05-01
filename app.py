@@ -119,18 +119,41 @@ def preload_all_pkls():
     log.info("Preloaded %d event PKL(s).", len(load_events()))
 
 # ---------------------------------------------------------------------------
-# AI ENGINE
+# AI ENGINE  (loaded in background — never blocks startup)
 # ---------------------------------------------------------------------------
-log.info("⏳ Loading InsightFace model …")
-face_app = FaceAnalysis(name="buffalo_l", providers=["CPUExecutionProvider"])
-face_app.prepare(ctx_id=-1, det_size=(640, 640))
-log.info("✅ InsightFace ready.")
+face_app        = None
 _inference_lock = threading.Lock()
+_model_ready    = False
+
+def _load_model():
+    global face_app, _model_ready
+    try:
+        log.info("⏳ Loading InsightFace model in background …")
+        from insightface.app import FaceAnalysis as FA
+        app = FA(name="buffalo_l", providers=["CPUExecutionProvider"])
+        app.prepare(ctx_id=-1, det_size=(640, 640))
+        face_app     = app
+        _model_ready = True
+        log.info("✅ InsightFace ready.")
+    except Exception as e:
+        log.error("InsightFace load failed: %s", e)
+
+# Start loading immediately in background
+threading.Thread(target=_load_model, daemon=True).start()
 
 # ---------------------------------------------------------------------------
-# GOOGLE DRIVE
+# GOOGLE DRIVE  (lazy singleton — never blocks startup)
 # ---------------------------------------------------------------------------
-drive = DriveHelper()
+_drive_instance = None
+
+def get_drive() -> DriveHelper:
+    global _drive_instance
+    if _drive_instance is None:
+        _drive_instance = DriveHelper()
+    return _drive_instance
+
+# Alias for convenience
+drive = None  # replaced by get_drive() calls below
 
 # ---------------------------------------------------------------------------
 # APP LIFECYCLE
@@ -206,7 +229,7 @@ def _build_banner_cache_bg(event_id: str, event: dict):
         if not drive_folder_id:
             return
 
-        all_files = drive.list_folder(drive_folder_id)
+        all_files = get_drive().list_folder(drive_folder_id)
         file_map  = {f["name"]: f["id"] for f in all_files}
 
         slideshow_filenames = event.get("slideshow_photos", [])
@@ -303,7 +326,7 @@ async def verify_pin(event_id: str, req: PinRequest):
             if filename in seen:
                 continue
             seen.add(filename)
-            drive_file_id = drive.search_file_by_name(drive_folder_id, filename)
+            drive_file_id = get_drive().search_file_by_name(drive_folder_id, filename)
             if drive_file_id:
                 photos.append({
                     "filename":     filename,
@@ -343,7 +366,12 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
     if img is None:
         return JSONResponse({"error": "Invalid image."}, status_code=400)
 
-    # Face detection
+    # Face detection — check model is ready
+    if not _model_ready or face_app is None:
+        return JSONResponse(
+            {"error": "AI model is still loading. Please wait 30 seconds and try again."},
+            status_code=503
+        )
     with _inference_lock:
         faces = face_app.get(img)
     if not faces:
@@ -388,7 +416,7 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
             continue
 
         # Search Drive folder by filename
-        drive_file_id = drive.search_file_by_name(drive_folder_id, filename)
+        drive_file_id = get_drive().search_file_by_name(drive_folder_id, filename)
         if not drive_file_id:
             log.warning("File not found in Drive: %s", filename)
             continue
@@ -425,7 +453,7 @@ async def stream_photo(drive_file_id: str, size: str = "full"):
                 headers={"Cache-Control": "public, max-age=86400"}
             )
 
-        img_bytes, mime = drive.download_file(drive_file_id, size=size)
+        img_bytes, mime = get_drive().download_file(drive_file_id, size=size)
 
         # Cache thumbnails in memory
         if size == "thumb":
