@@ -2,130 +2,127 @@ import io
 import os
 import logging
 from PIL import Image
-from google.oauth2 import service_account
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseDownload
 
 log = logging.getLogger("drive-helper")
 
-SCOPES      = ["https://www.googleapis.com/auth/drive.readonly"]
-THUMB_SIZE  = (400, 400)   # smaller = faster loading
-SA_KEY_FILE = os.environ.get("GOOGLE_SA_KEY", "service_account.json")
+SCOPES     = ["https://www.googleapis.com/auth/drive.readonly"]
+THUMB_SIZE = (400, 400)
 
 
 class DriveHelper:
     def __init__(self):
-        self.service    = self._authenticate()
-        self._name_cache = {}   # (folder_id, filename) → file_id  — avoid repeat API calls
+        self._service    = None   # lazy — don't connect on startup
+        self._name_cache = {}     # (folder_id, filename) → file_id
+        self._auth_tried = False
 
-    def _authenticate(self):
+    def _get_service(self):
+        """Lazy auth — only connects when first needed."""
+        if self._service:
+            return self._service
+        if self._auth_tried:
+            return None  # already failed, don't retry every call
+        self._auth_tried = True
         try:
             import json as _json
+            from google.oauth2 import service_account
+            from googleapiclient.discovery import build
 
-            # Method 1: load from environment variable (HF Secrets as text)
-            sa_json = os.environ.get("GOOGLE_SA_KEY", "")
+            sa_json = os.environ.get("GOOGLE_SA_KEY", "").strip()
             if sa_json:
+                # HF secret — JSON string
                 info  = _json.loads(sa_json)
                 creds = service_account.Credentials.from_service_account_info(
                     info, scopes=SCOPES
                 )
-            # Method 2: load from file (local development)
-            elif os.path.exists(SA_KEY_FILE):
-                creds = service_account.Credentials.from_service_account_file(
-                    SA_KEY_FILE, scopes=SCOPES
-                )
             else:
-                log.warning("No service account found — Drive disabled.")
-                return None
+                # Local file fallback
+                key_file = "service_account.json"
+                if not os.path.exists(key_file):
+                    log.warning("No GOOGLE_SA_KEY env var and no service_account.json — Drive disabled.")
+                    return None
+                creds = service_account.Credentials.from_service_account_file(
+                    key_file, scopes=SCOPES
+                )
 
-            service = build("drive", "v3", credentials=creds)
-            log.info("✅ Google Drive authenticated via service account.")
-            return service
+            self._service = build("drive", "v3", credentials=creds)
+            log.info("✅ Google Drive authenticated.")
+            return self._service
+
         except Exception as e:
-            log.warning("Drive auth failed: %s — photo streaming disabled.", e)
+            log.error("Drive auth failed: %s", e)
             return None
 
+    def is_available(self) -> bool:
+        return self._get_service() is not None
+
     def search_file_by_name(self, folder_id: str, filename: str) -> str | None:
-        """
-        Search for a file by name inside a Drive folder.
-        Returns the Drive file_id or None if not found.
-        Uses in-memory cache to avoid repeated API calls.
-        """
+        """Find file by name in folder. Cached."""
         cache_key = (folder_id, filename)
         if cache_key in self._name_cache:
             return self._name_cache[cache_key]
 
-        if not self.service:
+        svc = self._get_service()
+        if not svc:
             return None
 
         try:
-            # Escape single quotes in filename
-            safe_name = filename.replace("'", "\\'")
-            query     = (
-                f"'{folder_id}' in parents "
-                f"and name = '{safe_name}' "
-                f"and trashed = false"
-            )
-            resp = self.service.files().list(
-                q=query,
-                spaces="drive",
-                fields="files(id, name)",
-                pageSize=1,
+            safe  = filename.replace("'", "\\'")
+            query = f"'{folder_id}' in parents and name='{safe}' and trashed=false"
+            resp  = svc.files().list(
+                q=query, spaces="drive",
+                fields="files(id,name)", pageSize=1
             ).execute()
-
-            files = resp.get("files", [])
-            file_id = files[0]["id"] if files else None
-            self._name_cache[cache_key] = file_id
-            return file_id
-
+            fid = resp.get("files", [{}])[0].get("id") if resp.get("files") else None
+            self._name_cache[cache_key] = fid
+            return fid
         except Exception as e:
-            log.error("Drive search error [%s / %s]: %s", folder_id, filename, e)
+            log.error("Drive search error [%s/%s]: %s", folder_id, filename, e)
             return None
 
     def download_file(self, file_id: str, size: str = "full") -> tuple[bytes, str]:
-        """
-        Download a file from Google Drive by file_id.
-        size = 'thumb' → resized JPEG preview
-        size = 'full'  → original full resolution
-        """
-        if not self.service:
-            raise RuntimeError("Google Drive not authenticated.")
+        """Download file. size='thumb' returns resized preview."""
+        from googleapiclient.http import MediaIoBaseDownload
 
-        request = self.service.files().get_media(fileId=file_id)
-        buffer  = io.BytesIO()
-        dl      = MediaIoBaseDownload(buffer, request)
+        svc = self._get_service()
+        if not svc:
+            raise RuntimeError("Google Drive not available.")
+
+        request = svc.files().get_media(fileId=file_id)
+        buf     = io.BytesIO()
+        dl      = MediaIoBaseDownload(buf, request)
         done    = False
         while not done:
             _, done = dl.next_chunk()
-        buffer.seek(0)
+        buf.seek(0)
 
         if size == "thumb":
-            img = Image.open(buffer).convert("RGB")
+            img = Image.open(buf).convert("RGB")
             img.thumbnail(THUMB_SIZE, Image.LANCZOS)
             out = io.BytesIO()
             img.save(out, format="JPEG", quality=72, optimize=True)
             return out.getvalue(), "image/jpeg"
 
-        return buffer.getvalue(), "image/jpeg"
+        return buf.getvalue(), "image/jpeg"
 
     def list_folder(self, folder_id: str) -> list[dict]:
         """List all image files in a Drive folder."""
-        if not self.service:
+        svc = self._get_service()
+        if not svc:
             return []
+
         files, token = [], None
-        query = (
-            f"'{folder_id}' in parents "
-            f"and trashed=false "
-            f"and mimeType contains 'image/'"
-        )
-        while True:
-            resp = self.service.files().list(
-                q=query, spaces="drive",
-                fields="nextPageToken, files(id, name, mimeType)",
-                pageToken=token, pageSize=1000,
-            ).execute()
-            files.extend(resp.get("files", []))
-            token = resp.get("nextPageToken")
-            if not token:
-                break
+        query = f"'{folder_id}' in parents and trashed=false and mimeType contains 'image/'"
+        try:
+            while True:
+                resp = svc.files().list(
+                    q=query, spaces="drive",
+                    fields="nextPageToken, files(id, name, mimeType)",
+                    pageToken=token, pageSize=1000
+                ).execute()
+                files.extend(resp.get("files", []))
+                token = resp.get("nextPageToken")
+                if not token:
+                    break
+        except Exception as e:
+            log.error("Drive list_folder error [%s]: %s", folder_id, e)
         return files
