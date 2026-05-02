@@ -646,9 +646,9 @@ header {
   position: fixed; inset:0; z-index:999;
   background: var(--paper);
   display: flex; align-items:center; justify-content:center;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.4s ease;
 }
-.page-loader.hidden { opacity:0; pointer-events:none; }
+.page-loader.hidden { opacity:0; pointer-events:none; display:none; }
 .loader-brand {
   font-family: var(--serif); font-size: 2rem; font-weight: 300;
   color: var(--gold); letter-spacing: 0.1em;
@@ -1336,9 +1336,7 @@ document.getElementById('modal-pin').addEventListener('click', e => {
   if (e.target === document.getElementById('modal-pin')) closeModal();
 });
 
-document.getElementById('page-loader').addEventListener('transitionend', function() {
-  if (this.classList.contains('hidden')) this.style.display = 'none';
-});
+// page-loader hidden handled via CSS display:none
 
 async function init() {
   if (!EVENT_ID) { showError('No event specified in the URL.'); return; }
@@ -1364,6 +1362,16 @@ async function init() {
     setTimeout(() => loadBannerPhotos(), 100);
   } catch(err) { showError(err.message); }
 }
+
+// Safety: if init hangs for any reason, force show page after 3 seconds
+setTimeout(() => {
+  const loader = document.getElementById('page-loader');
+  const main   = document.getElementById('main-content');
+  if (loader && !loader.classList.contains('hidden')) {
+    loader.classList.add('hidden');
+    if (main) main.style.display = 'block';
+  }
+}, 3000);
 
 init();
 </script>
