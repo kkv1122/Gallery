@@ -1,665 +1,402 @@
-import os
-import io
-import time
-import pickle
-import threading
-import logging
-import json
+import os, io, time, pickle, threading, logging, json
 import numpy as np
-import cv2
-from contextlib import asynccontextmanager
 from fastapi import FastAPI, UploadFile, File, Request, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from insightface.app import FaceAnalysis
-from drive_helper import DriveHelper
+from contextlib import asynccontextmanager
 
-# ---------------------------------------------------------------------------
-# LOGGING
-# ---------------------------------------------------------------------------
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%H:%M:%S",
-)
-log = logging.getLogger("hf-server")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+log = logging.getLogger("kv")
 
-# ---------------------------------------------------------------------------
-# CONFIG
-# ---------------------------------------------------------------------------
+# ── CONFIG ──────────────────────────────────────────────────────────────────
 BASE_DIR      = os.path.dirname(os.path.abspath(__file__))
 STATIC_FOLDER = os.path.join(BASE_DIR, "static")
 PKL_FOLDER    = os.path.join(BASE_DIR, "pkl_store")
 EVENTS_FILE   = os.path.join(BASE_DIR, "events.json")
-
-SIMILARITY_THRESHOLD = 0.45
-MAX_UPLOAD_BYTES     = 10 * 1024 * 1024
-EMBEDDING_DIM        = 512
-ADMIN_KEY            = os.environ.get("ADMIN_KEY", "kveventech2024")
+ADMIN_KEY     = os.environ.get("ADMIN_KEY", "kveventech2024")
+SIMILARITY    = 0.45
+MAX_BYTES     = 10 * 1024 * 1024
+EMBED_DIM     = 512
 
 for _d in (STATIC_FOLDER, PKL_FOLDER):
     os.makedirs(_d, exist_ok=True)
 
-# ---------------------------------------------------------------------------
-# EVENT REGISTRY  (JSON file — no DB needed on HF)
-# ---------------------------------------------------------------------------
-def load_events() -> dict:
-    if not os.path.exists(EVENTS_FILE):
-        return {}
-    with open(EVENTS_FILE) as f:
-        return json.load(f)
+# ── EVENTS JSON ─────────────────────────────────────────────────────────────
+def load_events():
+    if not os.path.exists(EVENTS_FILE): return {}
+    with open(EVENTS_FILE) as f: return json.load(f)
 
-def save_events(events: dict):
-    with open(EVENTS_FILE, "w") as f:
-        json.dump(events, f, indent=2)
+def save_events(ev):
+    with open(EVENTS_FILE, "w") as f: json.dump(ev, f, indent=2)
 
-def get_event(event_id: str) -> dict | None:
-    return load_events().get(str(event_id))
+def get_event(eid):
+    return load_events().get(str(eid))
 
-# ---------------------------------------------------------------------------
-# IN-MEMORY PKL CACHE
-# ---------------------------------------------------------------------------
-_pkl_cache  = {}
-_cache_lock = threading.Lock()
+# ── PKL CACHE ───────────────────────────────────────────────────────────────
+_pkl   = {}
+_pkllk = threading.Lock()
 
-
-def load_pkl_for_event(event_id: str) -> bool:
-    pkl_path = os.path.join(PKL_FOLDER, f"event_{event_id}.pkl")
-    if not os.path.exists(pkl_path):
-        return False
+def load_pkl(eid):
+    path = os.path.join(PKL_FOLDER, f"event_{eid}.pkl")
+    if not os.path.exists(path): return False
     try:
-        with open(pkl_path, "rb") as f:
-            data = pickle.load(f)
-
-        photos    = data.get("photos", {})
-        photo_ids, vecs, filenames = [], [], {}
-
-        for photo_id, info in photos.items():
-            embeddings = info.get("embeddings", [])
-            filename   = info.get("filename", "")
-            filenames[photo_id] = filename
-            for emb in embeddings:
-                if isinstance(emb, np.ndarray) and emb.shape[0] == EMBEDDING_DIM:
-                    norm = np.linalg.norm(emb)
-                    if norm > 0:
-                        emb = emb / norm
-                    photo_ids.append(photo_id)
-                    vecs.append(emb.astype(np.float32))
-
-        matrix = np.stack(vecs, axis=0) if vecs else None
-
-        with _cache_lock:
-            _pkl_cache[str(event_id)] = {
-                "matrix":     matrix,
-                "photo_ids":  photo_ids,
-                "filenames":  filenames,
-                "event_name": data.get("event_name", ""),
-                "loaded_at":  time.time(),
-            }
-
-        log.info("PKL loaded [event %s]: %d embeddings, %d photos",
-                 event_id, len(photo_ids), len(filenames))
+        with open(path, "rb") as f: data = pickle.load(f)
+        photos = data.get("photos", {})
+        ids, vecs, fnames = [], [], {}
+        for pid, info in photos.items():
+            fn = info.get("filename", "")
+            fnames[pid] = fn
+            for emb in info.get("embeddings", []):
+                if isinstance(emb, np.ndarray) and emb.shape[0] == EMBED_DIM:
+                    n = np.linalg.norm(emb)
+                    if n > 0: emb = emb / n
+                    ids.append(pid); vecs.append(emb.astype(np.float32))
+        mat = np.stack(vecs) if vecs else None
+        with _pkllk: _pkl[str(eid)] = {"matrix": mat, "ids": ids, "fnames": fnames}
+        log.info("PKL [%s]: %d embeddings", eid, len(ids))
         return True
-
     except Exception as e:
-        log.error("PKL load error [event %s]: %s", event_id, e)
-        return False
+        log.error("PKL load [%s]: %s", eid, e); return False
 
+def get_pkl(eid):
+    with _pkllk: return _pkl.get(str(eid))
 
-def get_event_cache(event_id: str):
-    with _cache_lock:
-        return _pkl_cache.get(str(event_id))
+# ── FACE MODEL ──────────────────────────────────────────────────────────────
+_face_app   = None
+_face_ready = False
+_face_lock  = threading.Lock()
 
-
-def preload_all_pkls():
-    for event_id in load_events():
-        load_pkl_for_event(str(event_id))
-    log.info("Preloaded %d event PKL(s).", len(load_events()))
-
-# ---------------------------------------------------------------------------
-# AI ENGINE  (loaded in background — never blocks startup)
-# ---------------------------------------------------------------------------
-face_app        = None
-_inference_lock = threading.Lock()
-_model_ready    = False
-
-def _load_model():
-    global face_app, _model_ready
+def _load_face():
+    global _face_app, _face_ready
     try:
-        log.info("⏳ Loading InsightFace model in background …")
-        from insightface.app import FaceAnalysis as FA
-        app = FA(name="buffalo_l", providers=["CPUExecutionProvider"])
+        log.info("Loading InsightFace...")
+        from insightface.app import FaceAnalysis
+        app = FaceAnalysis(name="buffalo_l", providers=["CPUExecutionProvider"])
         app.prepare(ctx_id=-1, det_size=(640, 640))
-        face_app     = app
-        _model_ready = True
-        log.info("✅ InsightFace ready.")
+        with _face_lock:
+            _face_app = app; _face_ready = True
+        log.info("InsightFace ready.")
     except Exception as e:
-        log.error("InsightFace load failed: %s", e)
+        log.error("InsightFace failed: %s", e)
 
-# Start loading immediately in background
-threading.Thread(target=_load_model, daemon=True).start()
+# ── DRIVE HELPER ────────────────────────────────────────────────────────────
+_drive_svc  = None
+_drive_lock = threading.Lock()
+_name_cache = {}   # (folder_id, filename) -> file_id
+_thumb_mem  = {}   # file_id -> bytes
 
-# ---------------------------------------------------------------------------
-# GOOGLE DRIVE  (lazy singleton — never blocks startup)
-# ---------------------------------------------------------------------------
-_drive_instance = None
+def _get_drive_svc():
+    global _drive_svc
+    with _drive_lock:
+        if _drive_svc is not None: return _drive_svc
+        try:
+            import json as _j
+            from google.oauth2 import service_account
+            from googleapiclient.discovery import build
+            sa = os.environ.get("GOOGLE_SA_KEY", "").strip()
+            if sa:
+                creds = service_account.Credentials.from_service_account_info(_j.loads(sa), scopes=["https://www.googleapis.com/auth/drive.readonly"])
+            elif os.path.exists("service_account.json"):
+                creds = service_account.Credentials.from_service_account_file("service_account.json", scopes=["https://www.googleapis.com/auth/drive.readonly"])
+            else:
+                log.warning("No Drive credentials — Drive disabled."); return None
+            _drive_svc = build("drive", "v3", credentials=creds, cache_discovery=False)
+            log.info("Drive authenticated.")
+        except Exception as e:
+            log.error("Drive auth: %s", e)
+        return _drive_svc
 
-def get_drive() -> DriveHelper:
-    global _drive_instance
-    if _drive_instance is None:
-        _drive_instance = DriveHelper()
-    return _drive_instance
+def drive_list(folder_id):
+    svc = _get_drive_svc()
+    if not svc: return []
+    files, tok = [], None
+    q = f"'{folder_id}' in parents and trashed=false and mimeType contains 'image/'"
+    try:
+        while True:
+            r = svc.files().list(q=q, spaces="drive", fields="nextPageToken,files(id,name)", pageToken=tok, pageSize=1000).execute()
+            files.extend(r.get("files", [])); tok = r.get("nextPageToken")
+            if not tok: break
+    except Exception as e: log.error("Drive list: %s", e)
+    return files
 
-# Alias for convenience
-drive = None  # replaced by get_drive() calls below
+def drive_find(folder_id, filename):
+    k = (folder_id, filename)
+    if k in _name_cache: return _name_cache[k]
+    svc = _get_drive_svc()
+    if not svc: return None
+    try:
+        safe = filename.replace("'", "\\'")
+        r = svc.files().list(q=f"'{folder_id}' in parents and name='{safe}' and trashed=false", fields="files(id)", pageSize=1).execute()
+        fid = r.get("files", [{}])[0].get("id") if r.get("files") else None
+        _name_cache[k] = fid; return fid
+    except Exception as e:
+        log.error("Drive find [%s]: %s", filename, e); return None
 
-# ---------------------------------------------------------------------------
-# APP LIFECYCLE
-# ---------------------------------------------------------------------------
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    log.info("Starting HF server …")
-    preload_all_pkls()
-    log.info("✅ Server ready.")
-    yield
+def drive_download(file_id, size="full"):
+    from googleapiclient.http import MediaIoBaseDownload
+    from PIL import Image
+    svc = _get_drive_svc()
+    if not svc: raise RuntimeError("Drive not available")
+    req = svc.files().get_media(fileId=file_id)
+    buf = io.BytesIO()
+    dl  = MediaIoBaseDownload(buf, req)
+    done = False
+    while not done: _, done = dl.next_chunk()
+    buf.seek(0)
+    if size == "thumb":
+        img = Image.open(buf).convert("RGB")
+        img.thumbnail((400, 400), Image.LANCZOS)
+        out = io.BytesIO(); img.save(out, "JPEG", quality=72, optimize=True)
+        return out.getvalue(), "image/jpeg"
+    return buf.getvalue(), "image/jpeg"
 
+# ── BANNER CACHE ────────────────────────────────────────────────────────────
+_banner    = {}
+_banner_bk = set()
 
-app = FastAPI(lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# ---------------------------------------------------------------------------
-# AUTH
-# ---------------------------------------------------------------------------
-def require_admin(request: Request):
-    if request.headers.get("X-Admin-Key", "") != ADMIN_KEY:
-        raise HTTPException(status_code=401, detail="Unauthorized.")
-
-# ---------------------------------------------------------------------------
-# GUEST — EVENT INFO
-# ---------------------------------------------------------------------------
-@app.get("/api/event/{event_id}")
-async def get_event_info(event_id: str):
-    event = get_event(event_id)
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    expiry = event.get("expiry", 0)
-    if expiry and time.time() > expiry:
-        return JSONResponse({"expired": True, "name": event.get("name", "")})
-    # Return basic info immediately — dont block on pkl load
-    cache = get_event_cache(event_id)
-    photo_count = len(set(cache["filenames"].values())) if cache else 0
-
-    # Load pkl in background if not cached yet
-    if not cache:
-        t = threading.Thread(target=load_pkl_for_event, args=(event_id,), daemon=True)
-        t.start()
-
-    return {
-        "event_id":    event_id,
-        "name":        event.get("name", ""),
-        "event_date":  event.get("event_date", ""),
-        "expired":     False,
-        "banner_url":  event.get("banner_url", ""),
-        "has_pin":     bool(event.get("pin", "")),
-        "photo_count": photo_count,
-    }
-
-# ---------------------------------------------------------------------------
-# BANNER PHOTO CACHE
-# ---------------------------------------------------------------------------
-_banner_cache: dict = {}
-_banner_building: set = set()   # events currently being built
-BANNER_CACHE_TTL = 600          # 10 minutes
-
-def _build_banner_cache_bg(event_id: str, event: dict):
-    """Build banner cache in background thread — never blocks the page."""
-    if event_id in _banner_building:
-        return
-    _banner_building.add(event_id)
+def _build_banner(eid, event):
+    if eid in _banner_bk: return
+    _banner_bk.add(eid)
     try:
         import random as rnd
-        drive_folder_id = event.get("drive_folder_id", "")
-        if not drive_folder_id:
-            return
+        fid = event.get("drive_folder_id", "")
+        if not fid: return
+        files   = drive_list(fid)
+        fm      = {f["name"]: f["id"] for f in files}
+        slides  = []
+        for fn in event.get("slideshow_photos", [])[:5]:
+            i = fm.get(fn)
+            if i: slides.append({"filename": fn, "thumb_url": f"/api/photo/{i}?size=thumb", "full_url": f"/api/photo/{i}?size=full"})
+        shuf = list(files); rnd.shuffle(shuf)
+        randoms = [{"filename": f["name"], "thumb_url": f"/api/photo/{f['id']}?size=thumb"} for f in shuf[:24]]
+        _banner[eid] = {"slideshow": slides, "random": randoms, "at": time.time()}
+        log.info("Banner [%s]: %d slides %d randoms", eid, len(slides), len(randoms))
+    except Exception as e: log.error("Banner [%s]: %s", eid, e)
+    finally: _banner_bk.discard(eid)
 
-        all_files = get_drive().list_folder(drive_folder_id)
-        file_map  = {f["name"]: f["id"] for f in all_files}
+# ── LIFESPAN ────────────────────────────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(app):
+    log.info("Server starting...")
+    threading.Thread(target=_load_face, daemon=True).start()
+    def _preload():
+        for eid in load_events(): load_pkl(str(eid))
+    threading.Thread(target=_preload, daemon=True).start()
+    log.info("Server ready.")
+    yield
 
-        slideshow_filenames = event.get("slideshow_photos", [])
-        slideshow = []
-        for filename in slideshow_filenames[:5]:
-            fid = file_map.get(filename)
-            if fid:
-                slideshow.append({
-                    "filename":  filename,
-                    "thumb_url": f"/api/photo/{fid}?size=thumb",
-                    "full_url":  f"/api/photo/{fid}?size=full",
-                })
+app = FastAPI(lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-        shuffled = list(all_files)
-        rnd.shuffle(shuffled)
-        random_photos = [
-            {"filename": f["name"], "thumb_url": f"/api/photo/{f['id']}?size=thumb"}
-            for f in shuffled[:20]
-        ]
+def auth(req):
+    if req.headers.get("X-Admin-Key", "") != ADMIN_KEY:
+        raise HTTPException(401, "Unauthorized")
 
-        _banner_cache[event_id] = {
-            "slideshow":  slideshow,
-            "random":     random_photos,
-            "cached_at":  time.time(),
-        }
-        log.info("Banner cache built for event %s: %d slides, %d randoms",
-                 event_id, len(slideshow), len(random_photos))
-    except Exception as e:
-        log.error("Banner cache build error [event %s]: %s", event_id, e)
-    finally:
-        _banner_building.discard(event_id)
+# ── GUEST ENDPOINTS ─────────────────────────────────────────────────────────
+@app.get("/api/event/{eid}")
+async def event_info(eid: str):
+    ev = get_event(eid)
+    if not ev: raise HTTPException(404, "Event not found")
+    if ev.get("expiry") and time.time() > ev["expiry"]:
+        return {"expired": True, "name": ev.get("name", "")}
+    c = get_pkl(eid)
+    if not c: threading.Thread(target=load_pkl, args=(eid,), daemon=True).start()
+    return {"event_id": eid, "name": ev.get("name",""), "event_date": ev.get("event_date",""),
+            "expired": False, "has_pin": bool(ev.get("pin","")),
+            "photo_count": len(set(c["fnames"].values())) if c else 0}
 
-# ---------------------------------------------------------------------------
-# GUEST — BANNER PHOTOS
-# ---------------------------------------------------------------------------
-@app.get("/api/event/{event_id}/banner-photos")
-async def get_banner_photos(event_id: str):
-    """
-    Returns instantly from cache.
-    If cache is empty, triggers background build and returns empty.
-    Guest page polls this endpoint until data arrives.
-    """
-    event = get_event(event_id)
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found.")
+@app.get("/api/event/{eid}/banner-photos")
+async def banner_photos(eid: str):
+    ev = get_event(eid)
+    if not ev: raise HTTPException(404)
+    if not ev.get("drive_folder_id"): return {"slideshow":[],"random":[],"ready":False}
+    b = _banner.get(eid)
+    if b and (time.time()-b["at"]) < 600:
+        return {"slideshow": b["slideshow"], "random": b["random"], "ready": True}
+    threading.Thread(target=_build_banner, args=(eid, ev), daemon=True).start()
+    return {"slideshow":[],"random":[],"ready":False}
 
-    drive_folder_id = event.get("drive_folder_id", "")
-    if not drive_folder_id:
-        return {"slideshow": [], "random": [], "ready": False}
+class PinReq(BaseModel): pin: str
 
-    cached = _banner_cache.get(event_id)
-    if cached and (time.time() - cached["cached_at"]) < BANNER_CACHE_TTL:
-        return {"slideshow": cached["slideshow"], "random": cached["random"], "ready": True}
-
-    # Not cached yet — trigger background build and return empty immediately
-    t = threading.Thread(target=_build_banner_cache_bg, args=(event_id, event), daemon=True)
-    t.start()
-
-    return {"slideshow": [], "random": [], "ready": False}
-
-
-# ---------------------------------------------------------------------------
-# GUEST — VERIFY PIN
-# ---------------------------------------------------------------------------
-class PinRequest(BaseModel):
-    pin: str
-
-@app.post("/api/event/{event_id}/verify-pin")
-async def verify_pin(event_id: str, req: PinRequest):
-    """Verify event PIN and return photo list if correct."""
-    event = get_event(event_id)
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found.")
-
-    correct_pin = str(event.get("pin", "")).strip()
-    if not correct_pin:
-        raise HTTPException(status_code=400, detail="No PIN set for this event.")
-
-    if req.pin.strip() != correct_pin:
-        return JSONResponse({"valid": False})
-
-    # Return all photos for this event
-    cache = get_event_cache(event_id)
-    if not cache:
-        load_pkl_for_event(event_id)
-        cache = get_event_cache(event_id)
-
-    drive_folder_id = event.get("drive_folder_id", "")
+@app.post("/api/event/{eid}/verify-pin")
+async def verify_pin(eid: str, req: PinReq):
+    ev = get_event(eid)
+    if not ev: raise HTTPException(404)
+    if req.pin.strip() != str(ev.get("pin","")).strip():
+        return {"valid": False}
+    folder = ev.get("drive_folder_id","")
+    c = get_pkl(eid)
     photos = []
-
-    if cache and drive_folder_id:
-        seen = set()
-        for photo_id, filename in cache["filenames"].items():
-            if filename in seen:
-                continue
-            seen.add(filename)
-            drive_file_id = get_drive().search_file_by_name(drive_folder_id, filename)
-            if drive_file_id:
-                photos.append({
-                    "filename":     filename,
-                    "thumbnail":    f"/api/photo/{drive_file_id}?size=thumb",
-                    "download_url": f"/api/photo/{drive_file_id}?size=full",
-                })
-
+    if c and folder:
+        files = drive_list(folder)
+        fm    = {f["name"]: f["id"] for f in files}
+        seen  = set()
+        for _, fn in c["fnames"].items():
+            if fn in seen or not fn: continue
+            seen.add(fn)
+            fid = fm.get(fn)
+            if fid: photos.append({"filename":fn,"thumbnail":f"/api/photo/{fid}?size=thumb","download_url":f"/api/photo/{fid}?size=full"})
     return {"valid": True, "photos": photos}
 
+@app.post("/api/event/{eid}/search")
+async def search(eid: str, request: Request, file: UploadFile = File(...)):
+    import cv2
+    ev = get_event(eid)
+    if not ev: raise HTTPException(404)
+    if ev.get("expiry") and time.time() > ev["expiry"]: return JSONResponse({"expired":True}, 403)
+    folder = ev.get("drive_folder_id","")
+    if not folder: raise HTTPException(400, "Drive folder not set")
+    body = await file.read()
+    if len(body) > MAX_BYTES: return JSONResponse({"error":"Too large"}, 413)
+    arr = np.frombuffer(body, np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if img is None: return JSONResponse({"error":"Invalid image"}, 400)
+    with _face_lock:
+        fa = _face_app
+    if fa is None:
+        return JSONResponse({"error":"AI model loading, wait 60s and retry."}, 503)
+    faces = fa.get(img)
+    if not faces: return JSONResponse({"error":"No face detected. Use a clearer photo."}, 400)
+    uf  = max(faces, key=lambda f:(f.bbox[2]-f.bbox[0])*(f.bbox[3]-f.bbox[1]))
+    qv  = uf.embedding.astype(np.float32)
+    n   = np.linalg.norm(qv)
+    if n > 0: qv /= n
+    c = get_pkl(eid)
+    if not c or c["matrix"] is None:
+        return JSONResponse({"error":"No photos indexed."}, 404)
+    scores = c["matrix"] @ qv
+    best   = {}
+    for pid, sc in zip(c["ids"], scores.tolist()):
+        if sc > SIMILARITY and (pid not in best or sc > best[pid]): best[pid] = sc
+    matches = sorted(best.items(), key=lambda x:x[1], reverse=True)
+    files  = drive_list(folder)
+    fm     = {f["name"]: f["id"] for f in files}
+    out    = []
+    for pid, sc in matches:
+        fn = c["fnames"].get(pid,"")
+        if not fn: continue
+        fid = fm.get(fn)
+        if fid: out.append({"filename":fn,"thumbnail":f"/api/photo/{fid}?size=thumb","download_url":f"/api/photo/{fid}?size=full","score":round(float(sc),4)})
+    return {"count":len(out),"photos":out}
 
-# ---------------------------------------------------------------------------
-# GUEST — SEARCH
-# ---------------------------------------------------------------------------
-@app.post("/api/event/{event_id}/search")
-async def search_photos(event_id: str, request: Request, file: UploadFile = File(...)):
-
-    # Validate event
-    event = get_event(event_id)
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    expiry = event.get("expiry", 0)
-    if expiry and time.time() > expiry:
-        return JSONResponse({"expired": True}, status_code=403)
-
-    # Get Drive folder ID for this event
-    drive_folder_id = event.get("drive_folder_id", "")
-    if not drive_folder_id:
-        raise HTTPException(status_code=400, detail="Drive folder not configured for this event.")
-
-    # Read image
-    contents = await file.read()
-    if len(contents) > MAX_UPLOAD_BYTES:
-        return JSONResponse({"error": "Image too large."}, status_code=413)
-
-    nparr = np.frombuffer(contents, np.uint8)
-    img   = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-    if img is None:
-        return JSONResponse({"error": "Invalid image."}, status_code=400)
-
-    # Face detection — check model is ready
-    if not _model_ready or face_app is None:
-        return JSONResponse(
-            {"error": "AI model is still loading. Please wait 30 seconds and try again."},
-            status_code=503
-        )
-    with _inference_lock:
-        faces = face_app.get(img)
-    if not faces:
-        return JSONResponse(
-            {"error": "No face detected. Try better lighting or move closer."},
-            status_code=400,
-        )
-
-    # Largest face → embedding
-    user_face = max(faces, key=lambda f: (f.bbox[2]-f.bbox[0]) * (f.bbox[3]-f.bbox[1]))
-    query_vec = user_face.embedding.astype(np.float32)
-    norm = np.linalg.norm(query_vec)
-    if norm > 0:
-        query_vec /= norm
-
-    # Load cache
-    cache = get_event_cache(event_id)
-    if cache is None:
-        load_pkl_for_event(event_id)
-        cache = get_event_cache(event_id)
-    if cache is None or cache["matrix"] is None:
-        return JSONResponse({"error": "No photos indexed for this event."}, status_code=404)
-
-    # Vectorised search
-    scores    = cache["matrix"] @ query_vec
-    photo_ids = cache["photo_ids"]
-    filenames = cache["filenames"]
-
-    best: dict = {}
-    for pid, score in zip(photo_ids, scores.tolist()):
-        if score > SIMILARITY_THRESHOLD:
-            if pid not in best or score > best[pid]:
-                best[pid] = score
-
-    sorted_matches = sorted(best.items(), key=lambda x: x[1], reverse=True)
-
-    # Build results — resolve filename → Drive file_id
-    results = []
-    for photo_id, score in sorted_matches:
-        filename = filenames.get(photo_id, "")
-        if not filename:
-            continue
-
-        # Search Drive folder by filename
-        drive_file_id = get_drive().search_file_by_name(drive_folder_id, filename)
-        if not drive_file_id:
-            log.warning("File not found in Drive: %s", filename)
-            continue
-
-        results.append({
-            "filename":     filename,
-            "thumbnail":    f"/api/photo/{drive_file_id}?size=thumb",
-            "download_url": f"/api/photo/{drive_file_id}?size=full",
-            "score":        round(float(score), 4),
-        })
-
-    log.info("✅ [event %s] %d matches found.", event_id, len(results))
-    return {"count": len(results), "photos": results}
-
-# ---------------------------------------------------------------------------
-# PHOTO CACHE  (thumbnails only — avoid re-downloading)
-# ---------------------------------------------------------------------------
-_thumb_cache: dict = {}    # drive_file_id → bytes
-THUMB_CACHE_MAX = 200      # max thumbnails to keep in memory
-
-# ---------------------------------------------------------------------------
-# PHOTO STREAMING FROM DRIVE
-# ---------------------------------------------------------------------------
-@app.get("/api/photo/{drive_file_id}")
-async def stream_photo(drive_file_id: str, size: str = "full"):
+@app.get("/api/photo/{fid}")
+async def photo(fid: str, size: str = "full"):
     try:
-        cache_key = f"{drive_file_id}_{size}"
-
-        # Serve thumbnail from memory cache
-        if size == "thumb" and cache_key in _thumb_cache:
-            return StreamingResponse(
-                io.BytesIO(_thumb_cache[cache_key]),
-                media_type="image/jpeg",
-                headers={"Cache-Control": "public, max-age=86400"}
-            )
-
-        img_bytes, mime = get_drive().download_file(drive_file_id, size=size)
-
-        # Cache thumbnails in memory
+        k = f"{fid}_{size}"
+        if size == "thumb" and k in _thumb_mem:
+            return StreamingResponse(io.BytesIO(_thumb_mem[k]), media_type="image/jpeg", headers={"Cache-Control":"public,max-age=86400"})
+        data, mime = drive_download(fid, size)
         if size == "thumb":
-            if len(_thumb_cache) >= THUMB_CACHE_MAX:
-                # Evict oldest entry
-                oldest = next(iter(_thumb_cache))
-                del _thumb_cache[oldest]
-            _thumb_cache[cache_key] = img_bytes
-
-        headers = {"Cache-Control": "public, max-age=86400"}
-        if size == "full":
-            headers["Content-Disposition"] = f'attachment; filename="photo_{drive_file_id[:8]}.jpg"'
-
-        return StreamingResponse(io.BytesIO(img_bytes), media_type=mime, headers=headers)
-
+            if len(_thumb_mem) >= 300: del _thumb_mem[next(iter(_thumb_mem))]
+            _thumb_mem[k] = data
+        h = {"Cache-Control":"public,max-age=86400"}
+        if size == "full": h["Content-Disposition"] = f'attachment; filename="photo.jpg"'
+        return StreamingResponse(io.BytesIO(data), media_type=mime, headers=h)
     except Exception as e:
-        log.error("Drive stream error [%s]: %s", drive_file_id, e)
-        raise HTTPException(status_code=404, detail="Photo not found.")
+        log.error("Photo [%s]: %s", fid, e); raise HTTPException(404)
 
-# ---------------------------------------------------------------------------
-# ADMIN — UPLOAD PKL
-# ---------------------------------------------------------------------------
+# ── ADMIN ENDPOINTS ──────────────────────────────────────────────────────────
 @app.post("/api/admin/upload-pkl")
 async def upload_pkl(request: Request, file: UploadFile = File(...)):
-    require_admin(request)
-    contents = await file.read()
+    auth(request)
+    body = await file.read()
     try:
-        data     = pickle.loads(contents)
-        event_id = str(data.get("event_id", ""))
-        if not event_id:
-            raise ValueError("PKL missing event_id.")
+        data = pickle.loads(body)
+        eid  = str(data.get("event_id",""))
+        if not eid: raise ValueError("PKL missing event_id")
+        with open(os.path.join(PKL_FOLDER, f"event_{eid}.pkl"), "wb") as f: f.write(body)
+        evs = load_events()
+        ex  = evs.get(eid, {})
+        evs[eid] = {"name": data.get("event_name", f"Event {eid}"), "event_date": data.get("event_date",""),
+                    "expiry": data.get("expiry",0), "uploaded_at": time.time(),
+                    "drive_folder_id": ex.get("drive_folder_id",""), "pin": ex.get("pin",""),
+                    "slideshow_photos": ex.get("slideshow_photos",[]),}
+        save_events(evs)
+        load_pkl(eid)
+        c = get_pkl(eid)
+        return {"event_id":eid, "name":evs[eid]["name"], "photos":len(c["fnames"]) if c else 0,
+                "embeddings":len(c["ids"]) if c else 0, "guest_link":f"/event/{eid}", "message":"Uploaded! Set Drive Folder ID."}
+    except Exception as e: raise HTTPException(400, str(e))
 
-        pkl_path = os.path.join(PKL_FOLDER, f"event_{event_id}.pkl")
-        with open(pkl_path, "wb") as f:
-            f.write(contents)
+class DriveReq(BaseModel): drive_folder_id: str
+class BannerReq(BaseModel): slideshow_photos: list[str] = []
+class PinSet(BaseModel):    pin: str
+class ExpiryReq(BaseModel): expiry_days: int
 
-        events = load_events()
-        events[event_id] = {
-            "name":            data.get("event_name", f"Event {event_id}"),
-            "event_date":      data.get("event_date", ""),
-            "expiry":          data.get("expiry", 0),
-            "uploaded_at":     time.time(),
-            "drive_folder_id": "",   # set separately by admin
-        }
-        save_events(events)
+@app.post("/api/admin/events/{eid}/drive-folder")
+async def set_drive(eid: str, req: DriveReq, request: Request):
+    auth(request); evs = load_events()
+    if eid not in evs: raise HTTPException(404)
+    evs[eid]["drive_folder_id"] = req.drive_folder_id
+    save_events(evs); _banner.pop(eid, None)
+    return {"message":"Drive folder linked."}
 
-        load_pkl_for_event(event_id)
-        cache     = get_event_cache(event_id)
-        photo_cnt = len(cache["filenames"]) if cache else 0
-        face_cnt  = len(cache["photo_ids"]) if cache else 0
+@app.post("/api/admin/events/{eid}/banner")
+async def set_banner_ep(eid: str, req: BannerReq, request: Request):
+    auth(request); evs = load_events()
+    if eid not in evs: raise HTTPException(404)
+    evs[eid]["slideshow_photos"] = req.slideshow_photos[:5]
+    save_events(evs); _banner.pop(eid, None)
+    return {"message":"Slideshow updated."}
 
-        log.info("PKL uploaded: event %s, %d photos, %d embeddings", event_id, photo_cnt, face_cnt)
-        return {
-            "event_id":   event_id,
-            "name":       events[event_id]["name"],
-            "photos":     photo_cnt,
-            "embeddings": face_cnt,
-            "guest_link": f"/event/{event_id}",
-            "message":    "PKL uploaded. Now set the Drive Folder ID.",
-        }
-    except Exception as e:
-        log.error("PKL upload error: %s", e)
-        raise HTTPException(status_code=400, detail=str(e))
+@app.post("/api/admin/events/{eid}/pin")
+async def set_pin(eid: str, req: PinSet, request: Request):
+    auth(request); evs = load_events()
+    if eid not in evs: raise HTTPException(404)
+    evs[eid]["pin"] = req.pin.strip(); save_events(evs)
+    return {"message":"PIN updated."}
 
-# ---------------------------------------------------------------------------
-# ADMIN — SET DRIVE FOLDER ID
-# ---------------------------------------------------------------------------
-class SetDriveFolderRequest(BaseModel):
-    drive_folder_id: str
+@app.post("/api/admin/events/{eid}/expiry")
+async def set_expiry(eid: str, req: ExpiryReq, request: Request):
+    auth(request); evs = load_events()
+    if eid not in evs: raise HTTPException(404)
+    evs[eid]["expiry"] = (time.time() + req.expiry_days*86400) if req.expiry_days > 0 else 0
+    save_events(evs); return {"message":"Expiry updated."}
 
-@app.post("/api/admin/events/{event_id}/drive-folder")
-async def set_drive_folder(event_id: str, req: SetDriveFolderRequest, request: Request):
-    require_admin(request)
-    events = load_events()
-    if event_id not in events:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    events[event_id]["drive_folder_id"] = req.drive_folder_id
-    save_events(events)
-    log.info("Drive folder set for event %s: %s", event_id, req.drive_folder_id)
-    return {"event_id": event_id, "drive_folder_id": req.drive_folder_id, "message": "Drive folder linked."}
-
-# ---------------------------------------------------------------------------
-# ADMIN — SET BANNER / SLIDESHOW PHOTOS
-# ---------------------------------------------------------------------------
-class SetBannerRequest(BaseModel):
-    banner_url:       str = ""
-    slideshow_photos: list[str] = []  # list of up to 5 filenames
-
-@app.post("/api/admin/events/{event_id}/banner")
-async def set_banner(event_id: str, req: SetBannerRequest, request: Request):
-    require_admin(request)
-    events = load_events()
-    if event_id not in events:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    events[event_id]["banner_url"]       = req.banner_url
-    events[event_id]["slideshow_photos"] = req.slideshow_photos[:5]
-    save_events(events)
-    return {"event_id": event_id, "message": "Banner updated."}
-
-# ---------------------------------------------------------------------------
-# ADMIN — SET PIN
-# ---------------------------------------------------------------------------
-class SetPinRequest(BaseModel):
-    pin: str
-
-@app.post("/api/admin/events/{event_id}/pin")
-async def set_pin(event_id: str, req: SetPinRequest, request: Request):
-    require_admin(request)
-    events = load_events()
-    if event_id not in events:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    events[event_id]["pin"] = req.pin.strip()
-    save_events(events)
-    return {"event_id": event_id, "message": "PIN updated."}
-
-# ---------------------------------------------------------------------------
-# ADMIN — SET EXPIRY
-# ---------------------------------------------------------------------------
-class SetExpiryRequest(BaseModel):
-    expiry_days: int
-
-@app.post("/api/admin/events/{event_id}/expiry")
-async def set_expiry(event_id: str, req: SetExpiryRequest, request: Request):
-    require_admin(request)
-    events = load_events()
-    if event_id not in events:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    expiry_ts = (time.time() + req.expiry_days * 86400) if req.expiry_days > 0 else 0
-    events[event_id]["expiry"] = expiry_ts
-    save_events(events)
-    return {"event_id": event_id, "expiry": expiry_ts, "message": "Expiry updated."}
-
-# ---------------------------------------------------------------------------
-# ADMIN — LIST EVENTS
-# ---------------------------------------------------------------------------
 @app.get("/api/admin/events")
-async def admin_list_events(request: Request):
-    require_admin(request)
-    events = load_events()
-    result = []
-    for event_id, info in events.items():
-        cache   = get_event_cache(event_id)
-        expired = bool(info.get("expiry", 0) and time.time() > info["expiry"])
-        result.append({
-            "event_id":        event_id,
-            "name":            info.get("name", ""),
-            "event_date":      info.get("event_date", ""),
-            "expiry":          info.get("expiry", 0),
-            "expired":         expired,
-            "uploaded_at":     info.get("uploaded_at", 0),
-            "drive_folder_id": info.get("drive_folder_id", ""),
-            "photos":          len(cache["filenames"]) if cache else 0,
-            "embeddings":      len(cache["photo_ids"]) if cache else 0,
-            "guest_link":      f"/event/{event_id}",
-            "banner_url":       info.get("banner_url", ""),
-            "pin":              info.get("pin", ""),
-            "slideshow_photos": info.get("slideshow_photos", []),
-        })
-    result.sort(key=lambda x: x["uploaded_at"], reverse=True)
-    return {"events": result}
+async def list_events(request: Request):
+    auth(request)
+    evs = load_events(); out = []
+    for eid, info in evs.items():
+        c = get_pkl(eid)
+        out.append({"event_id":eid, "name":info.get("name",""), "event_date":info.get("event_date",""),
+                    "expiry":info.get("expiry",0), "expired":bool(info.get("expiry",0) and time.time()>info["expiry"]),
+                    "uploaded_at":info.get("uploaded_at",0), "drive_folder_id":info.get("drive_folder_id",""),
+                    "photos":len(c["fnames"]) if c else 0, "embeddings":len(c["ids"]) if c else 0,
+                    "guest_link":f"/event/{eid}", "pin":info.get("pin",""),
+                    "slideshow_photos":info.get("slideshow_photos",[]),})
+    out.sort(key=lambda x:x["uploaded_at"], reverse=True)
+    return {"events":out}
 
-# ---------------------------------------------------------------------------
-# ADMIN — DELETE EVENT
-# ---------------------------------------------------------------------------
-@app.delete("/api/admin/events/{event_id}")
-async def admin_delete_event(event_id: str, request: Request):
-    require_admin(request)
-    events = load_events()
-    if event_id not in events:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    events.pop(event_id)
-    save_events(events)
-    pkl_path = os.path.join(PKL_FOLDER, f"event_{event_id}.pkl")
-    if os.path.exists(pkl_path):
-        os.remove(pkl_path)
-    with _cache_lock:
-        _pkl_cache.pop(event_id, None)
-    return {"message": f"Event {event_id} deleted."}
+@app.delete("/api/admin/events/{eid}")
+async def del_event(eid: str, request: Request):
+    auth(request); evs = load_events()
+    if eid not in evs: raise HTTPException(404)
+    evs.pop(eid); save_events(evs)
+    p = os.path.join(PKL_FOLDER, f"event_{eid}.pkl")
+    if os.path.exists(p): os.remove(p)
+    with _pkllk: _pkl.pop(eid, None)
+    _banner.pop(eid, None)
+    return {"message":"Deleted."}
 
-# ---------------------------------------------------------------------------
-# HEALTH
-# ---------------------------------------------------------------------------
 @app.get("/api/health")
 async def health():
-    with _cache_lock:
-        cached = {eid: len(c["photo_ids"]) for eid, c in _pkl_cache.items()}
-    return {"status": "ok", "events": len(cached), "embeddings": cached}
+    with _pkllk: cached = {eid:len(c["ids"]) for eid,c in _pkl.items()}
+    return {"status":"ok", "model_ready":_face_ready, "events":len(cached), "embeddings":cached}
 
-# ---------------------------------------------------------------------------
-# GUEST PORTAL ROUTES
-# ---------------------------------------------------------------------------
-@app.get("/event/{event_id}")
-async def guest_portal(event_id: str):
-    path = os.path.join(STATIC_FOLDER, "guest.html")
-    if os.path.exists(path):
-        return FileResponse(path)
-    raise HTTPException(status_code=404, detail="Guest portal not found.")
+# ── PAGE ROUTES ──────────────────────────────────────────────────────────────
+@app.get("/event/{eid}")
+async def guest_page(eid: str):
+    p = os.path.join(STATIC_FOLDER, "guest.html")
+    if os.path.exists(p): return FileResponse(p)
+    raise HTTPException(404)
 
 @app.get("/admin")
-async def admin_portal():
-    path = os.path.join(STATIC_FOLDER, "hf_admin.html")
-    if os.path.exists(path):
-        return FileResponse(path)
-    raise HTTPException(status_code=404, detail="Admin portal not found.")
+async def admin_page():
+    p = os.path.join(STATIC_FOLDER, "hf_admin.html")
+    if os.path.exists(p): return FileResponse(p)
+    raise HTTPException(404)
 
-# ---------------------------------------------------------------------------
-# STATIC
-# ---------------------------------------------------------------------------
 app.mount("/", StaticFiles(directory=STATIC_FOLDER, html=True), name="static")
