@@ -24,8 +24,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:1000;
 /* ── HEADER ── */
 header{
   position:fixed;top:0;left:0;right:0;z-index:200;
-  background:rgba(245,242,238,0.93);backdrop-filter:blur(14px);
-  border-bottom:1px solid var(--border);
+  background:rgba(245,242,238,0.48);backdrop-filter:blur(18px) saturate(1.15);
+  border-bottom:1px solid rgba(255,255,255,.28);
+  box-shadow:0 12px 32px rgba(10,10,12,.06);
   padding:0 24px;height:60px;
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
 }
@@ -45,24 +46,26 @@ header{
   height:calc(100svh - 138px);
   max-height:760px;
   display:grid;
-  grid-template-columns:minmax(120px,.68fr) minmax(0,2fr) minmax(120px,.68fr);
-  gap:10px;
-  padding:10px;
+  grid-template-columns:minmax(104px,.56fr) minmax(0,2.25fr) minmax(104px,.56fr);
+  gap:0;
+  padding:0;
   overflow:hidden;
   position:relative;
   isolation:isolate;
   background:
-    radial-gradient(circle at 50% 18%, rgba(212,175,122,.26), transparent 28%),
-    linear-gradient(135deg,#151312 0%,#302b26 48%,#141210 100%);
+    radial-gradient(circle at 50% 14%, rgba(212,175,122,.22), transparent 30%),
+    radial-gradient(circle at 12% 58%, rgba(245,242,238,.13), transparent 24%),
+    linear-gradient(135deg,#100f0e 0%,#2d2823 48%,#0f0d0c 100%);
 }
 .hero::before{
   content:'';
   position:absolute;
-  inset:10px;
+  inset:0;
   z-index:3;
   pointer-events:none;
-  border:1px solid rgba(255,255,255,.18);
-  mix-blend-mode:screen;
+  background:
+    linear-gradient(90deg,rgba(10,10,12,.72),transparent 18%,transparent 82%,rgba(10,10,12,.72)),
+    linear-gradient(180deg,rgba(10,10,12,.1),transparent 38%,rgba(10,10,12,.5));
 }
 .hero::after{
   content:'';
@@ -80,9 +83,9 @@ header{
   overflow:hidden;
   position:relative;
   z-index:2;
-  background:#171513;
-  border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 20px 50px rgba(0,0,0,.22);
+  background:#0f0d0c;
+  border:0;
+  box-shadow:none;
 }
 .side-col::after{
   content:'';position:absolute;inset:0;pointer-events:none;z-index:2;
@@ -124,10 +127,11 @@ header{
 /* ── CENTER SLIDESHOW ── */
 .slideshow{
   position:relative;background:#111;
-  z-index:2;
+  z-index:4;
   overflow:hidden;
-  border:1px solid rgba(255,255,255,.18);
-  box-shadow:0 28px 70px rgba(0,0,0,.36);
+  border:0;
+  box-shadow:0 34px 90px rgba(0,0,0,.5);
+  margin:22px -36px;
 }
 
 .slide{
@@ -177,7 +181,7 @@ header{
 .slide::after{
   content:'';position:absolute;inset:0;
   background:
-    linear-gradient(90deg,rgba(10,10,12,.42) 0%,transparent 28%,transparent 70%,rgba(10,10,12,.28) 100%),
+    linear-gradient(90deg,rgba(10,10,12,.34) 0%,transparent 24%,transparent 74%,rgba(10,10,12,.34) 100%),
     linear-gradient(to bottom,rgba(10,10,12,.08) 0%,transparent 38%,rgba(10,10,12,.84) 100%);
 }
 
@@ -267,6 +271,7 @@ header{
     gap:8px;
     padding:8px;
   }
+  .slideshow{margin:0;}
   .left-col{display:none;}
   .right-col{grid-row:2;}
   .side-track{display:flex;columns:auto;width:max-content;height:100%;padding:5px;}
@@ -304,8 +309,8 @@ header{
 @media(min-width:900px){.masonry{columns:4;}}
 @media(min-width:1200px){.masonry{columns:5;}}
 .masonry-item{break-inside:avoid;margin-bottom:10px;position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);}
-.masonry-item img{width:100%;display:block;transition:transform .5s,filter .3s;pointer-events:none;}
-.masonry-item:hover img{transform:scale(1.04);filter:brightness(.88);}
+.masonry-item img{width:100%;height:auto;display:block;object-fit:contain;transition:filter .3s;pointer-events:none;background:#111;}
+.masonry-item:hover img{filter:brightness(.88);}
 .masonry-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,10,12,.6) 0%,transparent 50%);opacity:0;transition:opacity .3s;display:flex;align-items:flex-end;padding:10px;}
 .masonry-item:hover .masonry-overlay{opacity:1;}
 .masonry-dl{display:inline-flex;align-items:center;gap:4px;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--white);font-family:var(--sans);font-weight:500;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px);padding:4px 9px;border-radius:2px;text-decoration:none;}
@@ -725,6 +730,13 @@ function bestPhotoUrl(photo) {
          photo.url || photo.src || photo.thumb_url || photo.thumbUrl || '';
 }
 
+function galleryPhotoUrl(photo) {
+  if (!photo) return '';
+  return photo.download_url || photo.downloadUrl || photo.original_url || photo.originalUrl ||
+         photo.full_url || photo.fullUrl || photo.large_url || photo.largeUrl ||
+         photo.url || photo.src || photo.thumbnail || photo.thumb_url || '';
+}
+
 function buildSlideshow(srcs) {
   const container = document.getElementById('slideshow');
   const dotsEl    = document.getElementById('slide-dots');
@@ -936,8 +948,9 @@ function renderMasonry(photos) {
   photos.forEach((p, i) => {
     const item = document.createElement('div');
     item.className = 'masonry-item';
+    const displaySrc = galleryPhotoUrl(p);
     item.innerHTML = `
-      <img src="${p.thumbnail}" alt="Photo ${i+1}" loading="lazy"
+      <img src="${displaySrc}" alt="Photo ${i+1}" loading="lazy"
            oncontextmenu="return false" draggable="false"
            onerror="this.closest('.masonry-item').style.display='none'">
       <div class="masonry-overlay">
@@ -1089,7 +1102,7 @@ function renderResults(data) {
   noMsg.style.display='none';
   grid.innerHTML=photos.map((p,i)=>`
     <div class="result-item" onclick="openResultLb(${i})">
-      <img src="${p.thumbnail}" loading="lazy" oncontextmenu="return false" draggable="false">
+      <img src="${galleryPhotoUrl(p)}" loading="lazy" oncontextmenu="return false" draggable="false">
       <a class="result-dl" href="${p.download_url}" download="${p.filename}" onclick="event.stopPropagation()">⬇ Save</a>
     </div>`).join('');
 }
