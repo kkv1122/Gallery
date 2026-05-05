@@ -88,15 +88,42 @@ _banner_cache    = {}
 _banner_building = set()
 
 def _build_banner_bg(event_id: str, event: dict):
-    if event_id in _banner_building: return
+    if event_id in _banner_building:
+        log.info("Banner already building for event %s", event_id)
+        return
     _banner_building.add(event_id)
+    log.info("Banner build started [event %s]", event_id)
     try:
         folder_id = event.get("drive_folder_id", "")
-        if not folder_id: return
+        if not folder_id:
+            log.warning("Banner build skipped [event %s]: no drive_folder_id", event_id)
+            return
+
         drv = get_drive()
-        if not drv.service: return
+        if not drv.service:
+            log.warning("Banner build skipped [event %s]: Drive not authenticated", event_id)
+            # Still build with empty data so ready=True
+            _banner_cache[event_id] = {
+                "slideshow":   [],
+                "side_photos": [],
+                "cached_at":   time.time(),
+            }
+            return
+
+        log.info("Banner build: listing folder %s", folder_id)
         all_files = drv.list_folder(folder_id)
-        file_map  = {f["name"]: f["id"] for f in all_files}
+        log.info("Banner build: found %d files in Drive", len(all_files))
+
+        if not all_files:
+            log.warning("Banner build: Drive folder empty or inaccessible")
+            _banner_cache[event_id] = {
+                "slideshow":   [],
+                "side_photos": [],
+                "cached_at":   time.time(),
+            }
+            return
+
+        file_map = {f["name"]: f["id"] for f in all_files}
 
         # Slideshow — admin-selected filenames
         slideshow = []
@@ -106,6 +133,17 @@ def _build_banner_bg(event_id: str, event: dict):
                 slideshow.append({
                     "filename":  fn,
                     "thumb_url": f"/api/photo/{fid}?size=thumb",
+                })
+                log.info("Slideshow: added %s", fn)
+            else:
+                log.warning("Slideshow: %s not found in Drive", fn)
+
+        # If no slideshow set, use first 5 photos
+        if not slideshow:
+            for f in all_files[:5]:
+                slideshow.append({
+                    "filename":  f["name"],
+                    "thumb_url": f"/api/photo/{f['id']}?size=thumb",
                 })
 
         # Random side photos — shuffle and pick 24
@@ -121,9 +159,17 @@ def _build_banner_bg(event_id: str, event: dict):
             "side_photos": side_photos,
             "cached_at":   time.time(),
         }
-        log.info("Banner built [event %s]: %d slides, %d side", event_id, len(slideshow), len(side_photos))
+        log.info("✅ Banner built [event %s]: %d slides, %d side photos", event_id, len(slideshow), len(side_photos))
     except Exception as e:
         log.error("Banner build error [event %s]: %s", event_id, e)
+        import traceback
+        log.error(traceback.format_exc())
+        # Mark as ready with empty so it doesn't keep retrying rapidly
+        _banner_cache[event_id] = {
+            "slideshow":   [],
+            "side_photos": [],
+            "cached_at":   time.time(),
+        }
     finally:
         _banner_building.discard(event_id)
 
@@ -381,6 +427,45 @@ async def upload_pkl(request: Request, file: UploadFile = File(...)):
     except Exception as e:
         log.error("PKL upload error: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
+
+# ---------------------------------------------------------------------------
+# ADMIN — FORCE REBUILD BANNER
+# ---------------------------------------------------------------------------
+@app.post("/api/admin/events/{event_id}/rebuild-banner")
+async def rebuild_banner(event_id: str, request: Request):
+    require_admin(request)
+    event = get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found.")
+    # Clear cache and rebuild
+    _banner_cache.pop(event_id, None)
+    _banner_building.discard(event_id)
+    threading.Thread(target=_build_banner_bg, args=(event_id, event), daemon=True).start()
+    return {"message": f"Banner rebuild started for event {event_id}."}
+
+# ---------------------------------------------------------------------------
+# ADMIN — BANNER STATUS (debug)
+# ---------------------------------------------------------------------------
+@app.get("/api/admin/events/{event_id}/banner-status")
+async def banner_status(event_id: str, request: Request):
+    require_admin(request)
+    event = get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found.")
+    cached   = _banner_cache.get(event_id)
+    building = event_id in _banner_building
+    drv      = get_drive()
+    return {
+        "event_id":         event_id,
+        "drive_folder_id":  event.get("drive_folder_id", ""),
+        "slideshow_photos": event.get("slideshow_photos", []),
+        "drive_connected":  drv.service is not None,
+        "banner_building":  building,
+        "banner_cached":    cached is not None,
+        "slideshow_count":  len(cached["slideshow"]) if cached else 0,
+        "side_count":       len(cached["side_photos"]) if cached else 0,
+        "cached_at":        cached["cached_at"] if cached else None,
+    }
 
 # ---------------------------------------------------------------------------
 # ADMIN — LIST EVENTS
