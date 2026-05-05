@@ -265,6 +265,13 @@ async function loadEvents() {
           <input class="field-input" id="slideshow-${e.event_id}" value="${esc((e.slideshow_photos||[]).join(', '))}" placeholder="photo1.jpg, photo2.jpg (up to 5)"/>
           <button class="btn btn-teal btn-sm" onclick="saveSlideshow('${e.event_id}')">Save</button>
         </div>
+
+        <div class="field-row" style="border-top:1px solid rgba(232,200,74,.15);margin-top:4px;padding-top:10px">
+          <span class="field-label" style="color:var(--accent)">🔄 Banner</span>
+          <span style="font-size:.72rem;color:var(--muted);flex:1">Rebuild banner photos from Drive</span>
+          <button class="btn btn-primary btn-sm" onclick="rebuildBanner('${e.event_id}')">Rebuild Banner</button>
+          <button class="btn btn-ghost btn-sm" onclick="checkBannerStatus('${e.event_id}')">Status</button>
+        </div>
       </div>`).join('') + '</div>';
 
   } catch(err) {
@@ -298,6 +305,28 @@ async function saveSlideshow(eventId) {
   try {
     await apiFetch('POST', '/api/admin/events/' + eventId + '/slideshow', { filenames });
     toast('Slideshow saved! Banner rebuilding… 🎞', 'success');
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+// ── BANNER REBUILD ───────────────────────────────────────────
+async function rebuildBanner(eventId) {
+  try {
+    await apiFetch('POST', '/api/admin/events/' + eventId + '/rebuild-banner');
+    toast('Banner rebuilding… check status in 10 seconds.', 'info');
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+async function checkBannerStatus(eventId) {
+  try {
+    const data = await apiFetch('GET', '/api/admin/events/' + eventId + '/banner-status');
+    const msg = [
+      'Drive connected: ' + data.drive_connected,
+      'Building: ' + data.banner_building,
+      'Cached: ' + data.banner_cached,
+      'Slideshow: ' + data.slideshow_count + ' photos',
+      'Side: ' + data.side_count + ' photos',
+    ].join(' | ');
+    toast(msg, data.banner_cached ? 'success' : 'info');
   } catch(err) { toast(err.message, 'error'); }
 }
 
