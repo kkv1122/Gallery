@@ -1,3 +1,4 @@
+from __future__ import annotations
 import os, io, time, pickle, threading, logging, json, random
 import numpy as np
 import cv2
@@ -36,7 +37,7 @@ def load_events() -> dict:
 def save_events(events: dict):
     with open(EVENTS_FILE, "w") as f: json.dump(events, f, indent=2)
 
-def get_event(event_id: str) -> dict | None:
+def get_event(event_id: str) -> dict:
     return load_events().get(str(event_id))
 
 # ---------------------------------------------------------------------------
@@ -100,7 +101,7 @@ def _build_banner_bg(event_id: str, event: dict):
             return
 
         drv = get_drive()
-        if not drv.service:
+        if not drv.is_available():
             log.warning("Banner build skipped [event %s]: Drive not authenticated", event_id)
             # Still build with empty data so ready=True
             _banner_cache[event_id] = {
@@ -433,15 +434,20 @@ async def upload_pkl(request: Request, file: UploadFile = File(...)):
 # ---------------------------------------------------------------------------
 @app.post("/api/admin/events/{event_id}/rebuild-banner")
 async def rebuild_banner(event_id: str, request: Request):
-    require_admin(request)
-    event = get_event(event_id)
-    if not event:
-        raise HTTPException(status_code=404, detail="Event not found.")
-    # Clear cache and rebuild
-    _banner_cache.pop(event_id, None)
-    _banner_building.discard(event_id)
-    threading.Thread(target=_build_banner_bg, args=(event_id, event), daemon=True).start()
-    return {"message": f"Banner rebuild started for event {event_id}."}
+    try:
+        require_admin(request)
+        event = get_event(event_id)
+        if not event:
+            raise HTTPException(status_code=404, detail="Event not found.")
+        _banner_cache.pop(event_id, None)
+        _banner_building.discard(event_id)
+        threading.Thread(target=_build_banner_bg, args=(event_id, event), daemon=True).start()
+        return JSONResponse({"message": f"Banner rebuild started for event {event_id}."})
+    except HTTPException:
+        raise
+    except Exception as e:
+        log.error("rebuild_banner error: %s", e)
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 # ---------------------------------------------------------------------------
 # ADMIN — BANNER STATUS (debug)
@@ -459,7 +465,7 @@ async def banner_status(event_id: str, request: Request):
         "event_id":         event_id,
         "drive_folder_id":  event.get("drive_folder_id", ""),
         "slideshow_photos": event.get("slideshow_photos", []),
-        "drive_connected":  drv.service is not None,
+        "drive_connected":  drv.is_available(),
         "banner_building":  building,
         "banner_cached":    cached is not None,
         "slideshow_count":  len(cached["slideshow"]) if cached else 0,
@@ -547,7 +553,7 @@ async def set_pin(event_id: str, req: SetPinRequest, request: Request):
 # ADMIN — SET SLIDESHOW PHOTOS
 # ---------------------------------------------------------------------------
 class SetSlideshowRequest(BaseModel):
-    filenames: list[str]
+    filenames: list
 
 @app.post("/api/admin/events/{event_id}/slideshow")
 async def set_slideshow(event_id: str, req: SetSlideshowRequest, request: Request):
