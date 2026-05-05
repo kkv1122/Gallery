@@ -99,21 +99,27 @@ header{
 }
 
 .side-track{
-  display:grid;grid-template-columns:1fr 1fr;gap:6px;
+  display:block;
+  columns:2;
+  column-gap:7px;
   position:absolute;width:100%;
   padding:6px;
   will-change:transform;
 }
-.side-track-a{animation:scrollUp 32s linear infinite;}
-.side-track-b{animation:scrollDown 36s linear infinite;}
+.side-track-a{animation:scrollUp 42s linear infinite;}
+.side-track-b{animation:scrollDown 46s linear infinite;}
 @keyframes scrollUp{from{transform:translateY(0)}to{transform:translateY(-50%)}}
 @keyframes scrollDown{from{transform:translateY(-50%)}to{transform:translateY(0)}}
 
 .side-img{
-  width:100%;aspect-ratio:2/3;
-  object-fit:cover;display:block;
-  opacity:.82;
-  filter:saturate(.88) contrast(1.06);
+  width:100%;
+  height:auto;
+  break-inside:avoid;
+  display:block;
+  margin:0 0 7px;
+  opacity:.9;
+  filter:saturate(.92) contrast(1.04);
+  background:#0f0d0c;
 }
 
 /* ── CENTER SLIDESHOW ── */
@@ -121,55 +127,59 @@ header{
   position:relative;background:#111;
   z-index:2;
   overflow:hidden;
-  perspective:1200px;
   border:1px solid rgba(255,255,255,.18);
   box-shadow:0 28px 70px rgba(0,0,0,.36);
 }
 
 .slide{
   position:absolute;inset:0;
-  transform-style:preserve-3d;
-  transition:transform 1.1s cubic-bezier(.77,0,.18,1);
-  transform-origin:left center;
-  transform:rotateY(0deg);
-  z-index:1;
+  opacity:0;
+  transform:scale(1.035);
+  transition:opacity 1s ease,transform 6s ease;
+  z-index:0;
 }
 .slide.flip-out{
-  transform:rotateY(-90deg);
-  z-index:3;
+  opacity:0;
+  transform:scale(1);
+  z-index:1;
 }
 .slide.flip-in{
-  transform:rotateY(0deg);
+  opacity:1;
+  transform:scale(1);
   z-index:2;
 }
 .slide.behind{
-  transform:rotateY(90deg);
+  opacity:0;
+  transform:scale(1.045);
   z-index:0;
 }
 
-.slide img{
-  width:100%;height:100%;
+.slide-bg{
+  position:absolute;
+  inset:-24px;
+  width:calc(100% + 48px);
+  height:calc(100% + 48px);
   object-fit:cover;
+  opacity:.42;
+  filter:blur(22px) saturate(1.05) contrast(1.05);
+  transform:scale(1.05);
+}
+.slide-main{
+  position:absolute;
+  inset:0;
+  width:100%;height:100%;
+  object-fit:contain;
   pointer-events:none;
   user-select:none;
   -webkit-user-select:none;
   display:block;
-  transform:scale(1.02);
-  filter:saturate(.96) contrast(1.04);
+  filter:saturate(1.02) contrast(1.02);
 }
 .slide::after{
   content:'';position:absolute;inset:0;
   background:
     linear-gradient(90deg,rgba(10,10,12,.42) 0%,transparent 28%,transparent 70%,rgba(10,10,12,.28) 100%),
     linear-gradient(to bottom,rgba(10,10,12,.08) 0%,transparent 38%,rgba(10,10,12,.84) 100%);
-}
-
-/* Page curl shadow */
-.slide.flip-out::before{
-  content:'';
-  position:absolute;inset:0;
-  background:linear-gradient(to right,transparent 70%,rgba(0,0,0,.4) 100%);
-  z-index:4;pointer-events:none;
 }
 
 /* Slide info overlay */
@@ -260,10 +270,10 @@ header{
   }
   .left-col{display:none;}
   .right-col{grid-row:2;}
-  .side-track{display:flex;width:max-content;height:100%;padding:5px;}
+  .side-track{display:flex;columns:auto;width:max-content;height:100%;padding:5px;}
   .side-track-b{animation:scrollSide 38s linear infinite;}
   @keyframes scrollSide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  .side-img{height:100%;width:92px;aspect-ratio:auto;}
+  .side-img{height:100%;width:auto;max-width:170px;margin:0 6px 0 0;object-fit:contain;}
   .slide-info{padding:24px 20px 48px;}
   .slide-kicker{font-size:.58rem;margin-bottom:8px;}
   .slide-kicker::before{width:28px;}
@@ -683,8 +693,8 @@ async function fetchAndBuildHero() {
       setTimeout(fetchAndBuildHero, 3000);
       return;
     }
-    const slideSrcs  = (data.slideshow   || []).map(p => p.thumb_url || p);
-    const sidePhotos = (data.side_photos || []).map(p => p.thumb_url || p);
+    const slideSrcs  = (data.slideshow   || []).map(bestPhotoUrl).filter(Boolean);
+    const sidePhotos = (data.side_photos || []).map(bestPhotoUrl).filter(Boolean);
     buildSlideshow(slideSrcs);
     buildSideColumns(sidePhotos);
   } catch(err) {
@@ -695,10 +705,18 @@ async function fetchAndBuildHero() {
 
 async function buildHero(data) {
   // Legacy — kept for compatibility
-  const slideSrcs  = (data.slideshow   || []).map(p => p.thumb_url || p);
-  const sidePhotos = (data.side_photos || []).map(p => p.thumb_url || p);
+  const slideSrcs  = (data.slideshow   || []).map(bestPhotoUrl).filter(Boolean);
+  const sidePhotos = (data.side_photos || []).map(bestPhotoUrl).filter(Boolean);
   buildSlideshow(slideSrcs);
   buildSideColumns(sidePhotos);
+}
+
+function bestPhotoUrl(photo) {
+  if (!photo) return '';
+  if (typeof photo === 'string') return photo;
+  return photo.original_url || photo.full_url || photo.highres_url ||
+         photo.image_url || photo.photo_url || photo.download_url ||
+         photo.url || photo.src || photo.thumb_url || '';
 }
 
 function buildSlideshow(srcs) {
@@ -717,7 +735,10 @@ function buildSlideshow(srcs) {
     const slide = document.createElement('div');
     slide.className = 'slide' + (i === 0 ? ' flip-in' : ' behind');
     slide.id = 'slide-' + i;
-    slide.innerHTML = `<img src="${src}" alt="Slide ${i+1}" oncontextmenu="return false" draggable="false"/>`;
+    slide.innerHTML = `
+      <img class="slide-bg" src="${src}" alt="" aria-hidden="true" draggable="false"/>
+      <img class="slide-main" src="${src}" alt="Slide ${i+1}" oncontextmenu="return false" draggable="false" loading="${i === 0 ? 'eager' : 'lazy'}"/>
+    `;
     // Insert before arrows/info
     container.insertBefore(slide, container.querySelector('.slide-arrow'));
 
@@ -747,11 +768,15 @@ function buildSideColumns(photos) {
 
   const leftTrack  = document.getElementById('left-track');
   const rightTrack = document.getElementById('right-track');
+  leftTrack.innerHTML = '';
+  rightTrack.innerHTML = '';
 
   leftAll.forEach(src => {
     const img = document.createElement('img');
     img.className = 'side-img';
     img.src = src;
+    img.loading = 'lazy';
+    img.decoding = 'async';
     img.draggable = false;
     img.oncontextmenu = () => false;
     leftTrack.appendChild(img);
@@ -761,6 +786,8 @@ function buildSideColumns(photos) {
     const img = document.createElement('img');
     img.className = 'side-img';
     img.src = src;
+    img.loading = 'lazy';
+    img.decoding = 'async';
     img.draggable = false;
     img.oncontextmenu = () => false;
     rightTrack.appendChild(img);
@@ -801,33 +828,39 @@ function animateSlide(fromIdx, toIdx, reverse = false) {
   const toEl   = document.getElementById('slide-' + toIdx);
   if (!fromEl || !toEl) { slideAnimating = false; return; }
 
-  // Setup
-  toEl.className = 'slide';
-  toEl.style.transform = reverse ? 'rotateY(90deg)' : 'rotateY(-90deg)';
+  toEl.className = 'slide behind';
+  toEl.style.transition = 'none';
+  toEl.style.opacity = '0';
+  toEl.style.transform = reverse ? 'scale(1.015)' : 'scale(1.045)';
   toEl.style.zIndex = '2';
   fromEl.style.zIndex = '3';
 
-  // Trigger
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      fromEl.style.transition = 'transform 1.0s cubic-bezier(.77,0,.18,1)';
-      toEl.style.transition   = 'transform 1.0s cubic-bezier(.77,0,.18,1)';
-      fromEl.style.transform  = reverse ? 'rotateY(-90deg)' : 'rotateY(90deg)';
-      toEl.style.transform    = 'rotateY(0deg)';
+      fromEl.className = 'slide flip-out';
+      toEl.className = 'slide flip-in';
+      fromEl.style.transition = 'opacity .9s ease, transform 1.2s ease';
+      toEl.style.transition   = 'opacity .9s ease, transform 5.5s ease';
+      fromEl.style.opacity = '0';
+      fromEl.style.transform = reverse ? 'scale(1.035)' : 'scale(1)';
+      toEl.style.opacity = '1';
+      toEl.style.transform = 'scale(1)';
 
       setTimeout(() => {
         fromEl.className = 'slide behind';
         fromEl.style.transition = '';
+        fromEl.style.opacity = '';
         fromEl.style.transform  = '';
         fromEl.style.zIndex     = '';
         toEl.className = 'slide flip-in';
         toEl.style.transition   = '';
+        toEl.style.opacity = '';
         toEl.style.transform    = '';
         toEl.style.zIndex       = '';
         currentSlide = toIdx;
         updateDots();
         slideAnimating = false;
-      }, 1050);
+      }, 950);
     });
   });
 }
