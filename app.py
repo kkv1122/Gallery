@@ -133,7 +133,7 @@ def _build_banner_bg(event_id: str, event: dict):
             if fid:
                 slideshow.append({
                     "filename":  fn,
-                    "thumb_url": f"/api/photo/{fid}?size=thumb",
+                    "thumb_url": f"/api/photo/{fid}?size=original",
                 })
                 log.info("Slideshow: added %s", fn)
             else:
