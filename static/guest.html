@@ -720,8 +720,8 @@ function bestPhotoUrl(photo) {
   if (typeof photo === 'string') return photo;
   const nested = photo.urls || photo.variants || photo.images || {};
   return photo.original_url || photo.originalUrl || photo.original ||
-         photo.full_url || photo.fullUrl || photo.full ||
-         photo.highres_url || photo.highResUrl || photo.highres || photo.high_res_url ||
+         photo.highres_url || photo.full_url || photo.fullUrl || 
+         photo.full || photo.highres || photo.high_res_url ||
          photo.large_url || photo.largeUrl || photo.large ||
          photo.image_url || photo.imageUrl || photo.photo_url || photo.photoUrl ||
          photo.file_url || photo.fileUrl || photo.download_url || photo.downloadUrl ||
