@@ -543,8 +543,8 @@ async function init() {
     document.getElementById('bar-photo-count').textContent = data.photo_count ? data.photo_count + ' photos' : '';
     document.title = (data.name || 'KV EvenTech') + ' · Photos';
 
-    // Build hero
-    await buildHero(data);
+    // Build hero — fetch banner data separately
+    fetchAndBuildHero();
 
     // Gallery locked
     document.getElementById('masonry-grid').style.display = 'none';
@@ -569,13 +569,30 @@ function showError(msg) {
 }
 
 // ── HERO BUILD ────────────────────────────────────────────────
-async function buildHero(data) {
-  // Slideshow photos
-  const slideSrcs = data.slideshow_photos || [];
-  buildSlideshow(slideSrcs);
+async function fetchAndBuildHero() {
+  try {
+    const res  = await fetch('/api/event/' + EVENT_ID + '/banner-photos');
+    const data = await res.json();
+    if (!data.ready) {
+      // Not ready yet — retry in 3 seconds
+      setTimeout(fetchAndBuildHero, 3000);
+      return;
+    }
+    const slideSrcs  = (data.slideshow   || []).map(p => p.thumb_url || p);
+    const sidePhotos = (data.side_photos || []).map(p => p.thumb_url || p);
+    buildSlideshow(slideSrcs);
+    buildSideColumns(sidePhotos);
+  } catch(err) {
+    console.error('Banner fetch error:', err);
+    setTimeout(fetchAndBuildHero, 5000);
+  }
+}
 
-  // Side columns — random photos
-  const sidePhotos = data.side_photos || [];
+async function buildHero(data) {
+  // Legacy — kept for compatibility
+  const slideSrcs  = (data.slideshow   || []).map(p => p.thumb_url || p);
+  const sidePhotos = (data.side_photos || []).map(p => p.thumb_url || p);
+  buildSlideshow(slideSrcs);
   buildSideColumns(sidePhotos);
 }
 
