@@ -100,14 +100,13 @@ header{
 
 .side-track{
   display:block;
-  columns:2;
-  column-gap:7px;
+  columns:1;
   position:absolute;width:100%;
-  padding:6px;
+  padding:7px;
   will-change:transform;
 }
-.side-track-a{animation:scrollUp 42s linear infinite;}
-.side-track-b{animation:scrollDown 46s linear infinite;}
+.side-track-a{animation:scrollUp 58s linear infinite;}
+.side-track-b{animation:scrollDown 62s linear infinite;}
 @keyframes scrollUp{from{transform:translateY(0)}to{transform:translateY(-50%)}}
 @keyframes scrollDown{from{transform:translateY(-50%)}to{transform:translateY(0)}}
 
@@ -116,7 +115,7 @@ header{
   height:auto;
   break-inside:avoid;
   display:block;
-  margin:0 0 7px;
+  margin:0 0 8px;
   opacity:.9;
   filter:saturate(.92) contrast(1.04);
   background:#0f0d0c;
@@ -714,9 +713,16 @@ async function buildHero(data) {
 function bestPhotoUrl(photo) {
   if (!photo) return '';
   if (typeof photo === 'string') return photo;
-  return photo.original_url || photo.full_url || photo.highres_url ||
-         photo.image_url || photo.photo_url || photo.download_url ||
-         photo.url || photo.src || photo.thumb_url || '';
+  const nested = photo.urls || photo.variants || photo.images || {};
+  return photo.original_url || photo.originalUrl || photo.original ||
+         photo.full_url || photo.fullUrl || photo.full ||
+         photo.highres_url || photo.highResUrl || photo.highres || photo.high_res_url ||
+         photo.large_url || photo.largeUrl || photo.large ||
+         photo.image_url || photo.imageUrl || photo.photo_url || photo.photoUrl ||
+         photo.file_url || photo.fileUrl || photo.download_url || photo.downloadUrl ||
+         nested.original || nested.full || nested.highres || nested.high_res ||
+         nested.large || nested.download || nested.url ||
+         photo.url || photo.src || photo.thumb_url || photo.thumbUrl || '';
 }
 
 function buildSlideshow(srcs) {
