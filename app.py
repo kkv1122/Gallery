@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, io, time, pickle, threading, logging, json, random
+import os, io, time, pickle, threading, logging, json, random, zipfile
 import numpy as np
 import cv2
 from contextlib import asynccontextmanager
@@ -13,19 +13,25 @@ from drive_helper import DriveHelper
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("hf-server")
 
-BASE_DIR      = os.path.dirname(os.path.abspath(__file__))
-STATIC_FOLDER = os.path.join(BASE_DIR, "static")
-PKL_FOLDER    = os.path.join(BASE_DIR, "pkl_store")
-EVENTS_FILE   = os.path.join(BASE_DIR, "events.json")
+BASE_DIR       = os.path.dirname(os.path.abspath(__file__))
+STATIC_FOLDER  = os.path.join(BASE_DIR, "static")
+DEFAULT_DATA   = "/data" if os.path.isdir("/data") else os.path.join(BASE_DIR, "data")
+DATA_DIR       = os.environ.get("DATA_DIR", DEFAULT_DATA)
+PKL_FOLDER     = os.path.join(DATA_DIR, "pkl_store")
+EVENTS_FILE    = os.path.join(DATA_DIR, "events.json")
+ANALYTICS_FILE = os.path.join(DATA_DIR, "analytics.json")
 
 SIMILARITY_THRESHOLD = 0.45
 MAX_UPLOAD_BYTES     = 10 * 1024 * 1024
 EMBEDDING_DIM        = 512
-ADMIN_KEY            = os.environ.get("ADMIN_KEY", "kveventech2024")
+ADMIN_KEY            = os.environ.get("ADMIN_KEY", "").strip()
 BANNER_CACHE_TTL     = 600
 
-for _d in (STATIC_FOLDER, PKL_FOLDER):
+for _d in (STATIC_FOLDER, DATA_DIR, PKL_FOLDER):
     os.makedirs(_d, exist_ok=True)
+
+if not ADMIN_KEY:
+    log.warning("ADMIN_KEY is not set. Admin APIs will reject requests until the secret is configured.")
 
 # ---------------------------------------------------------------------------
 # EVENT REGISTRY
@@ -39,6 +45,68 @@ def save_events(events: dict):
 
 def get_event(event_id: str) -> dict:
     return load_events().get(str(event_id))
+
+# ---------------------------------------------------------------------------
+# ANALYTICS
+# ---------------------------------------------------------------------------
+_analytics_lock = threading.Lock()
+
+def load_analytics() -> dict:
+    if not os.path.exists(ANALYTICS_FILE):
+        return {}
+    try:
+        with open(ANALYTICS_FILE) as f:
+            return json.load(f)
+    except Exception as e:
+        log.error("Analytics load error: %s", e)
+        return {}
+
+def save_analytics(data: dict):
+    tmp = ANALYTICS_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, ANALYTICS_FILE)
+
+def track_event(event_id: str, metric: str, amount: int = 1, detail: dict | None = None):
+    if not event_id:
+        return
+    now = time.time()
+    with _analytics_lock:
+        data = load_analytics()
+        evt = data.setdefault(str(event_id), {
+            "checkins": 0,
+            "banner_views": 0,
+            "pin_unlocks": 0,
+            "searches": 0,
+            "matches": 0,
+            "no_matches": 0,
+            "downloads": 0,
+            "thumb_views": 0,
+            "last_activity": 0,
+            "recent": [],
+        })
+        evt[metric] = int(evt.get(metric, 0)) + amount
+        evt["last_activity"] = now
+        if detail:
+            recent = evt.setdefault("recent", [])
+            recent.insert(0, {"at": now, "metric": metric, **detail})
+            del recent[100:]
+        save_analytics(data)
+
+def analytics_for(event_id: str) -> dict:
+    data = load_analytics().get(str(event_id), {})
+    return {
+        "checkins": int(data.get("checkins", 0)),
+        "banner_views": int(data.get("banner_views", 0)),
+        "pin_unlocks": int(data.get("pin_unlocks", 0)),
+        "searches": int(data.get("searches", 0)),
+        "matches": int(data.get("matches", 0)),
+        "no_matches": int(data.get("no_matches", 0)),
+        "downloads": int(data.get("downloads", 0)),
+        "thumb_views": int(data.get("thumb_views", 0)),
+        "last_activity": data.get("last_activity", 0),
+        "recent": data.get("recent", [])[:10],
+    }
 
 # ---------------------------------------------------------------------------
 # PKL CACHE
@@ -223,8 +291,63 @@ app = FastAPI(lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 def require_admin(request: Request):
+    if not ADMIN_KEY:
+        raise HTTPException(status_code=503, detail="ADMIN_KEY secret is not configured.")
     if request.headers.get("X-Admin-Key", "") != ADMIN_KEY:
         raise HTTPException(status_code=401, detail="Unauthorized.")
+
+def readiness_for_event(event_id: str, include_drive_scan: bool = False) -> dict:
+    event = get_event(event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found.")
+
+    cache = get_event_cache(event_id)
+    pkl_path = os.path.join(PKL_FOLDER, f"event_{event_id}.pkl")
+    expired = bool(event.get("expiry", 0) and time.time() > event["expiry"])
+    cached = _banner_cache.get(event_id)
+    building = event_id in _banner_building
+
+    checks = {
+        "event_metadata": True,
+        "pkl_file": os.path.exists(pkl_path),
+        "embeddings_loaded": bool(cache and cache.get("matrix") is not None),
+        "drive_folder": bool(event.get("drive_folder_id", "")),
+        "pin_set": bool(event.get("pin", "")),
+        "not_expired": not expired,
+        "model_ready": get_model() is not None,
+        "banner_ready": bool(cached),
+    }
+
+    drive_photo_count = None
+    if include_drive_scan and checks["drive_folder"]:
+        drv = get_drive()
+        checks["drive_connected"] = drv.is_available()
+        if checks["drive_connected"]:
+            drive_photo_count = len(drv.list_folder(event.get("drive_folder_id", "")))
+            checks["drive_has_photos"] = drive_photo_count > 0
+        else:
+            checks["drive_has_photos"] = False
+    else:
+        checks["drive_connected"] = None
+        checks["drive_has_photos"] = None
+
+    blocking = [
+        key for key in ("pkl_file", "embeddings_loaded", "drive_folder", "not_expired", "model_ready")
+        if checks.get(key) is False
+    ]
+    if checks.get("drive_connected") is False or checks.get("drive_has_photos") is False:
+        blocking.append("drive_access")
+
+    return {
+        "event_id": event_id,
+        "ready": not blocking,
+        "blocking": blocking,
+        "checks": checks,
+        "drive_photo_count": drive_photo_count,
+        "banner_building": building,
+        "slideshow_count": len(cached["slideshow"]) if cached else 0,
+        "side_count": len(cached["side_photos"]) if cached else 0,
+    }
 
 # ---------------------------------------------------------------------------
 # GUEST — EVENT INFO
@@ -239,6 +362,7 @@ async def get_event_info(event_id: str):
     cache = get_event_cache(event_id)
     if not cache:
         threading.Thread(target=load_pkl_for_event, args=(event_id,), daemon=True).start()
+    track_event(event_id, "checkins", detail={"source": "event_info"})
     return {
         "event_id":    event_id,
         "name":        event.get("name", ""),
@@ -255,6 +379,7 @@ async def get_event_info(event_id: str):
 async def get_banner_photos(event_id: str):
     event = get_event(event_id)
     if not event: raise HTTPException(status_code=404, detail="Event not found.")
+    track_event(event_id, "banner_views")
     if not event.get("drive_folder_id"):
         return {"slideshow": [], "side_photos": [], "ready": False}
     cached = _banner_cache.get(event_id)
@@ -277,6 +402,7 @@ async def verify_pin(event_id: str, req: PinRequest):
     if not correct: raise HTTPException(status_code=400, detail="No PIN set.")
     if req.pin.strip() != correct:
         return JSONResponse({"valid": False})
+    track_event(event_id, "pin_unlocks")
 
     # Return all photos
     cache = get_event_cache(event_id)
@@ -296,8 +422,8 @@ async def verify_pin(event_id: str, req: PinRequest):
             if fid:
                 photos.append({
                     "filename":     filename,
-                    "thumbnail":    f"/api/photo/{fid}?size=thumb",
-                    "download_url": f"/api/photo/{fid}?size=full",
+                    "thumbnail":    f"/api/photo/{fid}?size=thumb&event_id={event_id}",
+                    "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}",
                 })
     return {"valid": True, "photos": photos}
 
@@ -308,6 +434,7 @@ async def verify_pin(event_id: str, req: PinRequest):
 async def search_photos(event_id: str, request: Request, file: UploadFile = File(...)):
     event = get_event(event_id)
     if not event: raise HTTPException(status_code=404, detail="Event not found.")
+    track_event(event_id, "searches")
     expiry = event.get("expiry", 0)
     if expiry and time.time() > expiry:
         return JSONResponse({"expired": True}, status_code=403)
@@ -365,11 +492,15 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
         if not fid: continue
         results.append({
             "filename":     filename,
-            "thumbnail":    f"/api/photo/{fid}?size=thumb",
-            "download_url": f"/api/photo/{fid}?size=full",
+            "thumbnail":    f"/api/photo/{fid}?size=thumb&event_id={event_id}",
+            "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}",
             "score":        round(float(score), 4),
         })
 
+    if results:
+        track_event(event_id, "matches", amount=len(results), detail={"results": len(results)})
+    else:
+        track_event(event_id, "no_matches", detail={"results": 0})
     log.info("✅ [event %s] %d matches", event_id, len(results))
     return {"count": len(results), "photos": results}
 
@@ -377,13 +508,16 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
 # PHOTO STREAMING FROM DRIVE
 # ---------------------------------------------------------------------------
 @app.get("/api/photo/{drive_file_id}")
-async def stream_photo(drive_file_id: str, size: str = "full"):
+async def stream_photo(drive_file_id: str, size: str = "full", event_id: str = ""):
     try:
         drv = get_drive()
         img_bytes, mime = drv.download_file(drive_file_id, size=size)
         headers = {}
         if size == "full":
             headers["Content-Disposition"] = f'attachment; filename="photo_{drive_file_id[:8]}.jpg"'
+            track_event(event_id, "downloads", detail={"drive_file_id": drive_file_id[:12]})
+        else:
+            track_event(event_id, "thumb_views")
         return StreamingResponse(io.BytesIO(img_bytes), media_type=mime, headers=headers)
     except Exception as e:
         log.error("Drive stream error [%s]: %s", drive_file_id, e)
@@ -392,6 +526,11 @@ async def stream_photo(drive_file_id: str, size: str = "full"):
 # ---------------------------------------------------------------------------
 # ADMIN — UPLOAD PKL
 # ---------------------------------------------------------------------------
+@app.post("/api/admin/login")
+async def admin_login(request: Request):
+    require_admin(request)
+    return {"ok": True, "message": "Authenticated."}
+
 @app.post("/api/admin/upload-pkl")
 async def upload_pkl(request: Request, file: UploadFile = File(...)):
     require_admin(request)
@@ -497,9 +636,95 @@ async def admin_list_events(request: Request):
             "photos":           len(set(cache["filenames"].values())) if cache else 0,
             "embeddings":       len(cache["photo_ids"]) if cache else 0,
             "guest_link":       f"/event/{event_id}",
+            "analytics":        analytics_for(event_id),
+            "readiness":        readiness_for_event(event_id, include_drive_scan=False),
         })
     result.sort(key=lambda x: x["uploaded_at"], reverse=True)
     return {"events": result}
+
+@app.get("/api/admin/dashboard")
+async def admin_dashboard(request: Request):
+    require_admin(request)
+    events = load_events()
+    analytics = load_analytics()
+    total_photos = total_embeddings = 0
+    active = expired = ready = 0
+    totals = {
+        "checkins": 0,
+        "searches": 0,
+        "matches": 0,
+        "no_matches": 0,
+        "downloads": 0,
+        "pin_unlocks": 0,
+        "banner_views": 0,
+    }
+    for event_id, info in events.items():
+        cache = get_event_cache(event_id)
+        total_photos += len(set(cache["filenames"].values())) if cache else 0
+        total_embeddings += len(cache["photo_ids"]) if cache else 0
+        is_expired = bool(info.get("expiry", 0) and time.time() > info["expiry"])
+        expired += 1 if is_expired else 0
+        active += 0 if is_expired else 1
+        if readiness_for_event(event_id, include_drive_scan=False)["ready"]:
+            ready += 1
+        evt_analytics = analytics.get(str(event_id), {})
+        for key in totals:
+            totals[key] += int(evt_analytics.get(key, 0))
+    return {
+        "storage": {
+            "data_dir": DATA_DIR,
+            "persistent_mount": os.path.ismount("/data") and os.path.abspath(DATA_DIR).startswith("/data"),
+            "events_file": EVENTS_FILE,
+            "pkl_folder": PKL_FOLDER,
+        },
+        "events": {
+            "total": len(events),
+            "active": active,
+            "expired": expired,
+            "ready": ready,
+            "photos": total_photos,
+            "embeddings": total_embeddings,
+        },
+        "traffic": totals,
+        "model_ready": get_model() is not None,
+    }
+
+@app.get("/api/admin/events/{event_id}/readiness")
+async def admin_event_readiness(event_id: str, request: Request):
+    require_admin(request)
+    return readiness_for_event(event_id, include_drive_scan=True)
+
+@app.get("/api/admin/events/{event_id}/analytics")
+async def admin_event_analytics(event_id: str, request: Request):
+    require_admin(request)
+    if not get_event(event_id):
+        raise HTTPException(status_code=404, detail="Event not found.")
+    return analytics_for(event_id)
+
+@app.get("/api/admin/export")
+async def admin_export_backup(request: Request):
+    require_admin(request)
+    buf = io.BytesIO()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        if os.path.exists(EVENTS_FILE):
+            zf.write(EVENTS_FILE, "events.json")
+        if os.path.exists(ANALYTICS_FILE):
+            zf.write(ANALYTICS_FILE, "analytics.json")
+        for name in os.listdir(PKL_FOLDER):
+            if name.endswith(".pkl"):
+                zf.write(os.path.join(PKL_FOLDER, name), f"pkl_store/{name}")
+        manifest = {
+            "created_at": time.time(),
+            "data_dir": DATA_DIR,
+            "events_file": EVENTS_FILE,
+            "analytics_file": ANALYTICS_FILE,
+            "pkl_folder": PKL_FOLDER,
+        }
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+    buf.seek(0)
+    headers = {"Content-Disposition": f'attachment; filename="kv-eventech-backup-{stamp}.zip"'}
+    return StreamingResponse(buf, media_type="application/zip", headers=headers)
 
 # ---------------------------------------------------------------------------
 # ADMIN — DELETE EVENT
@@ -513,6 +738,10 @@ async def admin_delete_event(event_id: str, request: Request):
     pkl_path = os.path.join(PKL_FOLDER, f"event_{event_id}.pkl")
     if os.path.exists(pkl_path): os.remove(pkl_path)
     with _cache_lock: _pkl_cache.pop(event_id, None)
+    with _analytics_lock:
+        analytics = load_analytics()
+        analytics.pop(event_id, None)
+        save_analytics(analytics)
     _banner_cache.pop(event_id, None)
     return {"message": f"Event {event_id} deleted."}
 
@@ -590,7 +819,16 @@ async def set_expiry(event_id: str, req: SetExpiryRequest, request: Request):
 async def health():
     with _cache_lock:
         cached = {eid: len(c["photo_ids"]) for eid, c in _pkl_cache.items()}
-    return {"status": "ok", "model_ready": get_model() is not None, "events": len(cached), "embeddings": cached}
+    return {
+        "status": "ok",
+        "model_ready": get_model() is not None,
+        "events": len(cached),
+        "embeddings": cached,
+        "storage": {
+            "data_dir": DATA_DIR,
+            "persistent_mount": os.path.ismount("/data") and os.path.abspath(DATA_DIR).startswith("/data"),
+        },
+    }
 
 # ---------------------------------------------------------------------------
 # PAGE ROUTES
