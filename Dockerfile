@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p static pkl_store
+RUN mkdir -p static /data/pkl_store && chmod -R 777 /data
 
 EXPOSE 7860
 
