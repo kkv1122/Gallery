@@ -254,6 +254,41 @@ header{
   border-top:1px solid rgba(255,255,255,.08);
 }
 .hero-bar-event{font-family:var(--serif);font-size:1.05rem;font-weight:300;letter-spacing:.05em;font-style:italic;color:var(--gold2);}
+.hero-empty{
+  position:absolute;inset:0;z-index:5;
+  display:none;align-items:center;justify-content:center;
+  padding:32px;text-align:center;
+}
+.hero-empty.show{display:flex;}
+.hero-empty-card{
+  max-width:560px;
+  padding:34px 30px;
+  border:1px solid rgba(255,255,255,.16);
+  background:rgba(15,13,12,.52);
+  backdrop-filter:blur(14px);
+  box-shadow:0 24px 70px rgba(0,0,0,.28);
+}
+.hero-empty-kicker{
+  font-size:.68rem;
+  letter-spacing:.24em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,.62);
+  margin-bottom:12px;
+}
+.hero-empty-title{
+  font-family:var(--serif);
+  font-size:clamp(2rem,4.8vw,3.6rem);
+  font-weight:300;
+  line-height:1.05;
+  color:var(--white);
+}
+.hero-empty-sub{
+  margin-top:14px;
+  font-size:.82rem;
+  line-height:1.7;
+  letter-spacing:.04em;
+  color:rgba(255,255,255,.74);
+}
 
 @media(max-width:760px){
   header{padding:0 14px;height:58px;grid-template-columns:auto 1fr auto;}
@@ -288,6 +323,7 @@ header{
   .slide-arrow{width:38px;height:38px;font-size:1.05rem;}
   .slide-prev{left:12px;}
   .slide-next{right:12px;}
+  .hero-empty-card{padding:26px 22px;}
   .hero-bar{padding:12px 18px;gap:12px;letter-spacing:.12em;font-size:.58rem;}
   .hero-bar-event{font-size:.88rem;}
 }
@@ -441,6 +477,13 @@ img{-webkit-user-drag:none;}
     <!-- Slides injected by JS -->
     <button class="slide-arrow slide-prev" onclick="slidePrev()">‹</button>
     <button class="slide-arrow slide-next" onclick="slideNext()">›</button>
+    <div class="hero-empty" id="hero-empty">
+      <div class="hero-empty-card">
+        <div class="hero-empty-kicker">Gallery in progress</div>
+        <div class="hero-empty-title">The memories are lining up backstage.</div>
+        <div class="hero-empty-sub">We are still waiting for the event photos to arrive. Check back soon and this space will bloom into the full gallery.</div>
+      </div>
+    </div>
     <div class="slide-info">
       <div class="slide-kicker">Featured Gallery</div>
       <div class="slide-event-name" id="slide-event-name"></div>
@@ -625,6 +668,11 @@ const EVENT_ID = (() => {
 const MSGS = ['Scanning your face…','Searching through photos…','Matching faces…','Almost there…'];
 
 // ── STATE ─────────────────────────────────────────────────────
+const EXTRA_MSGS = [
+  '"Every picture tells a story. We are finding yours."',
+  '"Good memories deserve a graceful entrance."',
+  '"Hold tight. Your best frames may be one blink away."'
+];
 let eventData      = null;
 let allPhotos      = [];
 let currentResults = [];
@@ -640,6 +688,8 @@ let slidePhotos    = [];
 let currentSlide   = 0;
 let slideAnimating = false;
 let slideInterval  = null;
+let heroRetryCount = 0;
+const HERO_MAX_RETRIES = 12;
 
 // ── INIT ──────────────────────────────────────────────────────
 async function init() {
@@ -694,15 +744,26 @@ async function fetchAndBuildHero() {
     const data = await res.json();
     if (!data.ready) {
       // Not ready yet — retry in 3 seconds
+      heroRetryCount += 1;
+      if (heroRetryCount >= HERO_MAX_RETRIES) {
+        showHeroWaitingState();
+        return;
+      }
       setTimeout(fetchAndBuildHero, 3000);
       return;
     }
+    heroRetryCount = 0;
     const slideSrcs  = (data.slideshow   || []).map(bestPhotoUrl).filter(Boolean);
     const sidePhotos = (data.side_photos || []).map(bestPhotoUrl).filter(Boolean);
     buildSlideshow(slideSrcs);
     buildSideColumns(sidePhotos);
   } catch(err) {
     console.error('Banner fetch error:', err);
+    heroRetryCount += 1;
+    if (heroRetryCount >= HERO_MAX_RETRIES) {
+      showHeroWaitingState();
+      return;
+    }
     setTimeout(fetchAndBuildHero, 5000);
   }
 }
@@ -713,6 +774,12 @@ async function buildHero(data) {
   const sidePhotos = (data.side_photos || []).map(bestPhotoUrl).filter(Boolean);
   buildSlideshow(slideSrcs);
   buildSideColumns(sidePhotos);
+}
+
+function showHeroWaitingState() {
+  const empty = document.getElementById('hero-empty');
+  if (empty) empty.classList.add('show');
+  document.getElementById('bar-photo-count').textContent = 'Waiting for photos';
 }
 
 function bestPhotoUrl(photo) {
@@ -732,7 +799,8 @@ function bestPhotoUrl(photo) {
 
 function galleryPhotoUrl(photo) {
   if (!photo) return '';
-  return photo.download_url || photo.downloadUrl || photo.original_url || photo.originalUrl ||
+  return photo.thumbnail || photo.thumb_url || photo.thumbUrl ||
+         photo.download_url || photo.downloadUrl || photo.original_url || photo.originalUrl ||
          photo.full_url || photo.fullUrl || photo.large_url || photo.largeUrl ||
          photo.url || photo.src || photo.thumbnail || photo.thumb_url || '';
 }
@@ -745,8 +813,12 @@ function buildSlideshow(srcs) {
   if (!srcs.length) {
     // Fallback — show plain gradient
     container.style.background = 'linear-gradient(135deg, #2a2825 0%, #1a1715 100%)';
+    showHeroWaitingState();
     return;
   }
+
+  const empty = document.getElementById('hero-empty');
+  if (empty) empty.classList.remove('show');
 
   // Create slide elements
   srcs.forEach((src, i) => {
@@ -985,7 +1057,11 @@ function lbNav(dir, e) {
 
 // ── FIND MY PHOTOS ────────────────────────────────────────────
 function openFindOverlay() { document.getElementById('find-overlay').classList.add('open'); showFindStep('welcome'); }
-function closeFindOverlay() { stopCamera(); document.getElementById('find-overlay').classList.remove('open'); }
+function closeFindOverlay() {
+  stopCamera();
+  stopMsgs();
+  document.getElementById('find-overlay').classList.remove('open');
+}
 function showFindStep(s) {
   ['welcome','camera','upload','results'].forEach(x => { const el=document.getElementById('find-'+x); if(el) el.style.display='none'; });
   document.getElementById('find-loading').classList.remove('show');
@@ -1116,7 +1192,16 @@ function openResultLb(i) {
 }
 
 // LOADING MSGS
-function startMsgs(){let i=0;document.getElementById('loader-msg').textContent=MSGS[0];loadingTimer=setInterval(()=>{i=(i+1)%MSGS.length;document.getElementById('loader-msg').textContent=MSGS[i];},2000);}
+function startMsgs(){
+  const messages = MSGS.concat(EXTRA_MSGS);
+  let i=0;
+  stopMsgs();
+  document.getElementById('loader-msg').textContent=messages[0];
+  loadingTimer=setInterval(()=>{
+    i=(i+1)%messages.length;
+    document.getElementById('loader-msg').textContent=messages[i];
+  },2000);
+}
 function stopMsgs(){if(loadingTimer){clearInterval(loadingTimer);loadingTimer=null;}}
 
 // UTILS
