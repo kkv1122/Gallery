@@ -886,7 +886,9 @@ async function init() {
 
     // Header info
     document.getElementById('slide-event-name').textContent = data.name || '';
-    document.getElementById('slide-date').textContent = data.event_date ? '📅 ' + data.event_date : '';
+    document.getElementById('slide-date').textContent = data.event_date
+  ? new Date(data.event_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  : '';
     document.getElementById('bar-event-name').textContent = data.name || '';
     document.getElementById('bar-photo-count').textContent = data.photo_count ? data.photo_count + ' photos' : '';
     document.title = (data.name || 'KV EvenTech') + ' · Photos';
