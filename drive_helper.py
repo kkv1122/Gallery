@@ -1,7 +1,7 @@
 import io
 import os
 import logging
-from PIL import Image
+from PIL import Image, ImageOps
 
 log = logging.getLogger("drive-helper")
 
@@ -96,7 +96,7 @@ class DriveHelper:
         buf.seek(0)
 
         if size == "thumb":
-            img = Image.open(buf).convert("RGB")
+            img = ImageOps.exif_transpose(Image.open(buf)).convert("RGB")
             img.thumbnail(THUMB_SIZE, Image.LANCZOS)
             out = io.BytesIO()
             img.save(out, format="JPEG", quality=72, optimize=True)
