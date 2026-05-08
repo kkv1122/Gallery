@@ -130,6 +130,18 @@ header{
   .footer-social{justify-content:center;}
   .footer-bottom{justify-content:center;text-align:center;}
 }
+.contact-icons {
+  display: flex;       /* Aligns icons in a row */
+  gap: 15px;           /* This creates the uniform space between them */
+  margin-top: 10px;    /* Optional: adds space between the website link and icons */
+  align-items: center; /* Keeps them vertically aligned */
+}
+
+.contact-icons a {
+  text-decoration: none;
+  font-size: 20px;     /* Adjust size to match your design */
+  color: #c5a059;      /* Based on your gold/bronze image color */
+}
 
 /* ── HERO BANNER ── */
 .hero{
@@ -671,13 +683,13 @@ img{-webkit-user-drag:none;}
     </div>
     <div class="footer-contact">
       <h4>Contact</h4>
-      <p>
-        Website: <a href="https://www.kveventech.in/" target="_blank" rel="noopener">www.kveventech.in</a><br>
-        <a href="tel:+918688832528" +91-8688832528  class="fa fa-phone" &ensp; ></a>
-        <a href="mailto:hello@kveventech.in"class="fa fa-envelope-open"></a>
-        <a href="https://wa.me/918688832528" target="_blank" class="fa fa-whatsapp social-icon"></a>
-        <a href="https://instagram.com/kv_eventech" target="_blank" class="fa fa-instagram social-icon"></a>
-      </p>
+      <p>Website: <a href="https://www.kveventech.in/" target="_blank" rel="noopener">www.kveventech.in</a></p>
+      <div class="contact-icons">
+        <a href="tel:+918688832528" class="fa fa-phone"></a>
+        <a href="mailto:hello@kveventech.in" class="fa fa-envelope-open"></a>
+        <a href="https://wa.me/918688832528" target="_blank" class="fa fa-whatsapp"></a>
+        <a href="https://instagram.com/kv_eventech" target="_blank" class="fa fa-instagram"></a>
+      </div>
       <div class="footer-social">
         
       </div>
