@@ -39,6 +39,97 @@ header{
 .hbtn-fill{background:var(--gold);color:var(--white);border:1px solid var(--gold);}
 .hbtn-fill:hover{background:var(--gold2);border-color:var(--gold2);}
 
+/* ── FOOTER ── */
+.site-footer{
+  background:
+    radial-gradient(circle at 14% 0%,rgba(212,175,122,.18),transparent 30%),
+    linear-gradient(135deg,#0d0c0b 0%,#211d19 62%,#0a0a0c 100%);
+  color:var(--paper);
+  padding:42px 32px 22px;
+  border-top:1px solid rgba(212,175,122,.22);
+}
+.footer-content{
+  max-width:1180px;
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) minmax(220px,.8fr);
+  gap:40px;
+  align-items:start;
+}
+.footer-brand{
+  font-family:var(--serif);
+  font-size:2rem;
+  font-weight:300;
+  letter-spacing:.05em;
+  color:var(--gold2);
+  margin-bottom:6px;
+}
+.footer-brand-sub{
+  color:rgba(245,242,238,.68);
+  font-size:.82rem;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  margin-bottom:18px;
+}
+.footer-text{
+  max-width:560px;
+  color:rgba(245,242,238,.78);
+  font-size:.9rem;
+  line-height:1.75;
+}
+.footer-contact h4{
+  font-family:var(--serif);
+  font-size:1.25rem;
+  font-weight:300;
+  color:var(--gold2);
+  margin-bottom:12px;
+}
+.footer-contact p{
+  color:rgba(245,242,238,.76);
+  font-size:.88rem;
+  line-height:1.9;
+}
+.footer-contact a,.footer-bottom a{
+  color:var(--gold2);
+  text-decoration:none;
+  transition:color .2s;
+}
+.footer-contact a:hover,.footer-bottom a:hover{color:var(--white);}
+.footer-social{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+.footer-social a{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:92px;
+  padding:8px 10px;
+  border:1px solid rgba(212,175,122,.28);
+  color:var(--paper);
+  background:rgba(255,255,255,.05);
+  font-size:.7rem;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.footer-social a:hover{background:rgba(212,175,122,.16);color:var(--gold2);}
+.footer-bottom{
+  max-width:1180px;
+  margin:28px auto 0;
+  padding-top:16px;
+  border-top:1px solid rgba(255,255,255,.08);
+  display:flex;
+  justify-content:space-between;
+  gap:18px;
+  flex-wrap:wrap;
+  color:rgba(245,242,238,.52);
+  font-size:.74rem;
+}
+@media(max-width:760px){
+  .site-footer{padding:36px 22px 22px;}
+  .footer-content{grid-template-columns:1fr;gap:28px;text-align:center;}
+  .footer-text{margin:0 auto;}
+  .footer-social{justify-content:center;}
+  .footer-bottom{justify-content:center;text-align:center;}
+}
+
 /* ── HERO BANNER ── */
 .hero{
   margin-top:60px;
@@ -393,6 +484,12 @@ header{
 .pin-digit.error{border-color:var(--error);}
 .pin-error{font-size:.74rem;color:var(--error);margin-top:-12px;margin-bottom:14px;display:none;}
 .pin-error.show{display:block;}
+.pin-loading{display:none;text-align:center;padding:8px 0 2px;}
+.pin-loading.show{display:block;}
+.pin-loading .loader-ring{margin-bottom:14px;}
+.pin-loading-title{font-family:var(--serif);font-size:1.45rem;font-weight:300;margin-bottom:6px;}
+.pin-loading-text{font-size:.78rem;color:var(--muted);line-height:1.6;min-height:40px;}
+.modal.loading .pin-form{display:none;}
 .modal-btn{width:100%;padding:13px;background:var(--ink);color:var(--paper);border:none;border-radius:2px;cursor:pointer;font-family:var(--sans);font-size:.76rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;transition:all .2s;}
 .modal-btn:hover{background:var(--charcoal);}
 .modal-btn-ghost{width:100%;padding:10px;margin-top:9px;background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:2px;cursor:pointer;font-family:var(--sans);font-size:.73rem;letter-spacing:.1em;text-transform:uppercase;transition:all .2s;}
@@ -416,9 +513,6 @@ header{
 .method-desc{font-size:.63rem;color:var(--muted);text-align:center;}
 .cam-wrap{position:relative;border-radius:2px;overflow:hidden;background:var(--ink);margin-bottom:12px;border:1px solid var(--border);}
 #video{width:100%;display:block;transform:scaleX(-1);}
-.face-ring-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
-.face-ring{width:52%;aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(184,150,90,.5);box-shadow:0 0 0 9999px rgba(0,0,0,.22);animation:breathe 3s ease-in-out infinite;}
-@keyframes breathe{0%,100%{border-color:rgba(184,150,90,.3)}50%{border-color:rgba(184,150,90,.7)}}
 #preview-img{width:100%;border-radius:2px;display:none;object-fit:contain;max-height:400px;border:1px solid var(--border);margin-bottom:12px;background:#000;}
 .upload-zone{border:1.5px dashed var(--border);border-radius:2px;padding:36px 20px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--white);margin-bottom:12px;}
 .upload-zone:hover{border-color:var(--gold);background:rgba(184,150,90,.03);}
@@ -473,7 +567,7 @@ img{-webkit-user-drag:none;}
 <!-- HEADER -->
 <header>
   <div></div>
-  <div class="brand">KV EvenTech<span class="brand-sub">Your Event Gallery Specialists</span></div>
+  <div class="brand">KV EvenTech<span class="brand-sub">Your AI Event Gallery</span></div>
   <div class="header-right">
     <button class="hbtn hbtn-outline" onclick="openPinModal()">⊞ View All</button>
     <button class="hbtn hbtn-fill" onclick="openFindOverlay()">◎ Find Mine</button>
@@ -564,6 +658,36 @@ img{-webkit-user-drag:none;}
   </div>
 </div>
 
+<!-- FOOTER -->
+<footer class="site-footer">
+  <div class="footer-content">
+    <div>
+      <div class="footer-brand">KV EvenTech</div>
+      <div class="footer-brand-sub">Your AI Event Gallery</div>
+      <p class="footer-text">
+        Premium AI-powered event photography experiences for celebrations, gatherings, and the moments people keep coming back to.
+      </p>
+    </div>
+    <div class="footer-contact">
+      <h4>Contact</h4>
+      <p>
+        Website: <a href="https://www.kveventech.in/" target="_blank" rel="noopener">www.kveventech.in</a><br>
+        Email: <a href="mailto:hello@kveventech.in">hello@kveventech.in</a><br>
+        Phone: <a href="tel:+918688832528">+91 86888 32528</a>
+      </p>
+      <div class="footer-social">
+        <a href="https://wa.me/918688832528" target="_blank" rel="noopener">WhatsApp</a>
+        <a href="https://instagram.com/kv_eventech" target="_blank" rel="noopener">Instagram</a>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div>© 2026 KV EvenTech. All rights reserved.</div>
+    <div>Made for unforgettable moments.</div>
+    <div><a href="#">Privacy</a> &nbsp; <a href="#">Terms</a></div>
+  </div>
+</footer>
+
 </div><!-- /main-content -->
 
 <!-- EXPIRED -->
@@ -580,7 +704,8 @@ img{-webkit-user-drag:none;}
 
 <!-- PIN MODAL -->
 <div class="modal-overlay" id="modal-pin">
-  <div class="modal">
+  <div class="modal" id="pin-modal-card">
+    <div class="pin-form" id="pin-form">
     <div class="modal-icon">🔑</div>
     <div class="modal-title">Enter PIN</div>
     <div class="modal-sub">Enter the event PIN to unlock the full gallery.</div>
@@ -591,8 +716,14 @@ img{-webkit-user-drag:none;}
       <input class="pin-digit" id="p3" maxlength="1" inputmode="numeric"/>
     </div>
     <div class="pin-error" id="pin-error">Incorrect PIN. Please try again.</div>
-    <button class="modal-btn" onclick="submitPin()">Unlock Gallery</button>
+    <button class="modal-btn" id="pin-submit-btn" onclick="submitPin()">Unlock Gallery</button>
     <button class="modal-btn-ghost" onclick="closeModal()">Cancel</button>
+    </div>
+    <div class="pin-loading" id="pin-loading">
+      <div class="loader-ring"></div>
+      <div class="pin-loading-title">Preparing your gallery</div>
+      <div class="pin-loading-text" id="pin-loading-text">Opening the memory box...</div>
+    </div>
   </div>
 </div>
 
@@ -633,11 +764,10 @@ img{-webkit-user-drag:none;}
     <div id="find-camera" style="display:none">
       <div class="find-header">
         <div class="find-title">Take Selfie</div>
-        <div class="find-sub">Align your face in the oval then capture.</div>
+        <div class="find-sub">Look at the camera and capture a clear selfie.</div>
       </div>
       <div class="cam-wrap" id="cam-wrap">
         <video id="video" autoplay playsinline></video>
-        <div class="face-ring-wrap"><div class="face-ring"></div></div>
       </div>
       <img id="preview-img" alt="Preview"/>
       <canvas id="snap"></canvas>
@@ -700,6 +830,13 @@ const EXTRA_MSGS = [
   '"Good memories deserve a graceful entrance."',
   '"Hold tight. Your best frames may be one blink away."'
 ];
+const PIN_LOADING_MSGS = [
+  'Unlocking the gallery...',
+  'Gathering thumbnails for a faster first view...',
+  'Arranging the memories in order...',
+  'Preparing high-quality previews...',
+  'Almost ready. The full gallery is coming in.'
+];
 let eventData      = null;
 let allPhotos      = [];
 let currentResults = [];
@@ -710,6 +847,7 @@ let cameraStream   = null;
 let capturedB64    = null;
 let uploadedFile   = null;
 let loadingTimer   = null;
+let pinLoadingTimer = null;
 
 // Slideshow state
 let slidePhotos    = [];
@@ -1037,13 +1175,36 @@ function updateDots() {
 // ── PIN MODAL ─────────────────────────────────────────────────
 function openPinModal() {
   clearPin();
+  setPinLoading(false);
   document.getElementById('modal-pin').classList.add('open');
   setTimeout(() => document.getElementById('p0').focus(), 100);
 }
-function closeModal() { document.getElementById('modal-pin').classList.remove('open'); }
+function closeModal() {
+  document.getElementById('modal-pin').classList.remove('open');
+  setPinLoading(false);
+}
 function clearPin() {
   ['p0','p1','p2','p3'].forEach(id => { const e=document.getElementById(id); e.value=''; e.classList.remove('error'); });
   document.getElementById('pin-error').classList.remove('show');
+}
+
+function setPinLoading(isLoading, loadedCount = null) {
+  const card = document.getElementById('pin-modal-card');
+  const loader = document.getElementById('pin-loading');
+  const text = document.getElementById('pin-loading-text');
+  const submit = document.getElementById('pin-submit-btn');
+  if (pinLoadingTimer) { clearInterval(pinLoadingTimer); pinLoadingTimer = null; }
+  if (!card || !loader) return;
+  card.classList.toggle('loading', isLoading);
+  loader.classList.toggle('show', isLoading);
+  if (submit) submit.disabled = isLoading;
+  if (!isLoading) return;
+  let i = 0;
+  text.textContent = loadedCount === null ? PIN_LOADING_MSGS[0] : loadedCount + ' photos ready. Opening now...';
+  pinLoadingTimer = setInterval(() => {
+    i = (i + 1) % PIN_LOADING_MSGS.length;
+    text.textContent = PIN_LOADING_MSGS[i];
+  }, 1800);
 }
 
 ['p0','p1','p2','p3'].forEach((id,i) => {
@@ -1060,19 +1221,27 @@ function clearPin() {
 async function submitPin() {
   const pin = ['p0','p1','p2','p3'].map(id => document.getElementById(id).value).join('');
   if (pin.length < 4) return;
+  setPinLoading(true);
   try {
     const res  = await fetch('/api/event/' + EVENT_ID + '/verify-pin', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({pin})
     });
     const data = await res.json();
-    if (data.valid) { closeModal(); unlockGallery(data.photos || []); }
+    if (data.valid) {
+      const photos = data.photos || [];
+      setPinLoading(true, photos.length);
+      unlockGallery(photos);
+      setTimeout(closeModal, 450);
+    }
     else {
+      setPinLoading(false);
       ['p0','p1','p2','p3'].forEach(id => document.getElementById(id).classList.add('error'));
       document.getElementById('pin-error').classList.add('show');
       setTimeout(clearPin, 1200);
     }
   } catch(err) {
+    setPinLoading(false);
     document.getElementById('pin-error').textContent = 'Error. Please try again.';
     document.getElementById('pin-error').classList.add('show');
   }
