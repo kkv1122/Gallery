@@ -15,6 +15,15 @@
   --serif:'Cormorant Garamond',Georgia,serif;
   --sans:'Outfit',sans-serif;
 }
+  img {
+  decoding: async;
+  loading: lazy;
+}
+
+.side-track img {
+  will-change: transform;
+  transform: translateZ(0); /* GPU acceleration */
+}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 html{scroll-behavior:smooth;}
 body{background:var(--paper);color:var(--ink);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
@@ -234,12 +243,16 @@ footer {
 .side-img{
   width:100%;
   height:auto;
+  max-height: none;
   break-inside:avoid;
   display:block;
   margin:0 0 8px;
   opacity:.9;
   filter:saturate(1.05) contrast(1.1);
   background:#0f0d0c;
+  image-orientation: from-image;
+  content-visibility: auto;
+  contain: layout paint;
 }
 
 /* ── CENTER SLIDESHOW ── */
@@ -430,7 +443,7 @@ footer {
   .side-track{display:flex;columns:auto;width:max-content;height:100%;padding:5px;}
   .side-track-b{animation:scrollSide 38s linear infinite;}
   @keyframes scrollSide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  .side-img{height:100%;width:auto;max-width:170px;margin:0 6px 0 0;object-fit:contain;}
+  .side-img{height:auto;width:100%;max-width:170px;margin:0 6px 0 0;object-fit:contain;}
   .slide-info{padding:24px 20px 48px;}
   .slide-kicker{font-size:.58rem;margin-bottom:8px;}
   .slide-kicker::before{width:28px;}
@@ -546,7 +559,7 @@ footer {
 .results-lbl{font-size:.63rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
 .results-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
 .result-item{position:relative;border-radius:2px;overflow:hidden;background:var(--cream);cursor:pointer;}
-.result-item img{width:100%;display:block;object-fit:contain;max-height:280px;background:#000;transition:transform .4s;}
+.result-item img{image-orientation: from-image;width:100%;display:block;object-fit:contain;height: auto;background:#000;transition:transform .4s;}
 .result-item:hover img{transform:scale(1.03);}
 .result-dl{position:absolute;bottom:6px;right:6px;background:rgba(10,10,12,.78);color:var(--white);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:2px;text-decoration:none;opacity:0;transition:opacity .2s;}
 .result-item:hover .result-dl{opacity:1;}
@@ -945,9 +958,12 @@ function buildSlideshow(srcs) {
     slide.className = 'slide' + (i === 0 ? ' flip-in' : ' behind');
     slide.id = 'slide-' + i;
     slide.innerHTML = `
-      <img class="slide-bg" src="${src}" alt="" aria-hidden="true" draggable="false"/>
-      <img class="slide-main" src="${src}" alt="Slide ${i+1}" oncontextmenu="return false" draggable="false" loading="${i === 0 ? 'eager' : 'lazy'}"/>
-    `;
+      <img class="slide-bg" src="${src}" alt="" loading="lazy" decoding="async"/>
+      <img class="slide-main" src="${src}" alt="Slide ${i+1}" 
+       loading="${i === 0 ? 'eager' : 'lazy'}" 
+       decoding="async"
+       oncontextmenu="return false" draggable="false"/>
+`;
     // Insert before arrows/info
     container.insertBefore(slide, container.querySelector('.slide-arrow'));
 
