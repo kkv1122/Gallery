@@ -39,107 +39,67 @@ header{
 .hbtn-fill{background:var(--gold);color:var(--white);border:1px solid var(--gold);}
 .hbtn-fill:hover{background:var(--gold2);border-color:var(--gold2);}
 
-/* ── FOOTER ── */
+/* ── MINIMAL FOOTER ── */
 footer {
   background: var(--ink);
   color: var(--paper);
-  padding: 60px 40px 40px;
-  border-top: 1px solid rgba(212,175,90,.15);
+  padding: 42px 40px 32px;
+  border-top: 1px solid rgba(212,175,90,.12);
   font-family: var(--sans);
+  text-align: center;
 }
 
 .footer-content {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
-  gap: 40px;
+  max-width: 900px;
+  margin: 0 auto 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  font-size: .95rem;
 }
 
 .footer-brand {
   font-family: var(--serif);
-  font-size: 1.8rem;
+  font-size: 1.65rem;
   font-weight: 300;
-  letter-spacing: .04em;
   color: var(--gold2);
-  margin-bottom: 12px;
-}
-
-.footer-brand-sub {
-  font-size: .95rem;
-  color: var(--muted);
-  margin-bottom: 20px;
-}
-
-.footer-text {
-  color: rgba(245,242,238,.75);
-  line-height: 1.7;
-  font-size: .9rem;
-}
-
-.footer-links h4 {
-  font-family: var(--serif);
-  font-size: 1.1rem;
-  margin-bottom: 16px;
-  color: var(--gold);
-}
-
-.footer-links ul {
-  list-style: none;
-}
-
-.footer-links a {
-  color: rgba(245,242,238,.8);
-  text-decoration: none;
-  display: block;
-  padding: 6px 0;
-  transition: all .2s;
-}
-
-.footer-links a:hover {
-  color: var(--gold2);
-  padding-left: 4px;
-}
-
-.footer-contact {
-  font-size: .9rem;
+  margin-right: 10px;
 }
 
 .footer-contact a {
-  color: var(--gold2);
+  color: rgba(245,242,238,.85);
   text-decoration: none;
 }
 
 .footer-contact a:hover {
-  text-decoration: underline;
-}
-
-.footer-bottom {
-  margin-top: 50px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(255,255,255,.08);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: space-between;
-  align-items: center;
-  font-size: .75rem;
-  color: var(--muted);
-}
-
-.social-links {
-  display: flex;
-  gap: 16px;
+  color: var(--gold2);
 }
 
 .social-links a {
   color: var(--muted);
-  font-size: 1.4rem;
   transition: color .3s;
+  margin-left: 8px;
 }
 
 .social-links a:hover {
   color: var(--gold2);
+}
+
+.footer-bottom {
+  font-size: .78rem;
+  color: var(--muted);
+  border-top: 1px solid rgba(255,255,255,.08);
+  padding-top: 18px;
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .footer-content {
+    flex-direction: column;
+    gap: 18px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -1338,61 +1298,25 @@ init();
 <!-- FOOTER -->
 <footer>
   <div class="footer-content">
-    
-    <!-- Brand Column -->
-    <div>
-      <div class="footer-brand">KV EvenTech</div>
-      <div class="footer-brand-sub">Your AI Event Gallery</div>
+    <div class="footer-brand">KV EvenTech</div>
+    <div class="footer-brand-sub">Your AI Event Gallery</div>
       <p class="footer-text">
         Premium AI-powered event photography experience.<br>
         Beautiful memories, instantly delivered.
       </p>
-    </div>
-
-    <!-- Quick Links -->
-    <div class="footer-links">
-      <h4>Explore</h4>
-      <ul>
-        <li><a href="#">How It Works</a></li>
-        <li><a href="#">Our Events</a></li>
-        <li><a href="#">Pricing</a></li>
-        <li><a href="#">For Photographers</a></li>
-      </ul>
-    </div>
-
-    <!-- Contact -->
     <div class="footer-contact">
-      <h4>Contact Us</h4>
-      <p>
-        Email: <a href="mailto:hello@kveventech.com">hello@kveventech.com</a><br><br>
-        Phone: <a href="tel:+1234567890">+1 (234) 567-890</a>
-      </p>
-      
-      <div style="margin-top: 24px;">
-        <strong>Follow Us</strong><br><br>
-        <div class="social-links">
-          <a href="#" target="_blank">📸</a>
-          <a href="#" target="_blank">𝕏</a>
-          <a href="#" target="_blank">📘</a>
-          <a href="#" target="_blank">📷</a>
-        </div>
-      </div>
+      <a href="mailto:hello@kveventech.com">hello@kveventech.com</a> 
+      • 
+      <a href="https://wa.me/918688832528" target="_blank">WhatsApp</a>
     </div>
 
+    <div class="social-links">
+      <a href="https://instagram.com/kv_eventech" target="_blank" style="font-size:1.5rem;">Instagram</a>
+    </div>
   </div>
 
-  <!-- Bottom Bar -->
   <div class="footer-bottom">
-    <div>
-      © 2026 KV EvenTech. All Rights Reserved.
-    </div>
-    <div>
-      Made with ❤️ for unforgettable moments
-    </div>
-    <div>
-      <a href="#" style="margin-right:20px;">Privacy</a>
-      <a href="#">Terms</a>
-    </div>
+    © 2026 KV EvenTech • All Rights Reserved
   </div>
 </footer>
 </body>
