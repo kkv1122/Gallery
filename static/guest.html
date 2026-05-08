@@ -24,8 +24,8 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:1000;
 /* ── HEADER ── */
 header{
   position:fixed;top:0;left:0;right:0;z-index:200;
-  background:rgba(245,242,238,0.2);backdrop-filter:blur(20px) saturate(1.15);
-  border-bottom:1px solid rgba(255,255,255,.28);
+  background:rgba(245,245,245,0.2);backdrop-filter:blur(20px) saturate(1.15);
+  border-bottom:1px solid rgba(212,175,55,.28);
   box-shadow:0 12px 32px rgba(10,10,12,.06);
   padding:0 24px;height:60px;
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
@@ -131,7 +131,7 @@ header{
   overflow:hidden;
   border:0;
   box-shadow:0 34px 90px rgba(0,0,0,.5);
-  margin:22px -36px;
+  margin:22px 0px;
 }
 
 .slide{
@@ -254,6 +254,41 @@ header{
   border-top:1px solid rgba(255,255,255,.08);
 }
 .hero-bar-event{font-family:var(--serif);font-size:1.05rem;font-weight:300;letter-spacing:.05em;font-style:italic;color:var(--gold2);}
+.hero-empty{
+  position:absolute;inset:0;z-index:5;
+  display:none;align-items:center;justify-content:center;
+  padding:32px;text-align:center;
+}
+.hero-empty.show{display:flex;}
+.hero-empty-card{
+  max-width:560px;
+  padding:34px 30px;
+  border:1px solid rgba(255,255,255,.16);
+  background:rgba(15,13,12,.52);
+  backdrop-filter:blur(14px);
+  box-shadow:0 24px 70px rgba(0,0,0,.28);
+}
+.hero-empty-kicker{
+  font-size:.68rem;
+  letter-spacing:.24em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,.62);
+  margin-bottom:12px;
+}
+.hero-empty-title{
+  font-family:var(--serif);
+  font-size:clamp(2rem,4.8vw,3.6rem);
+  font-weight:300;
+  line-height:1.05;
+  color:var(--white);
+}
+.hero-empty-sub{
+  margin-top:14px;
+  font-size:.82rem;
+  line-height:1.7;
+  letter-spacing:.04em;
+  color:rgba(255,255,255,.74);
+}
 
 @media(max-width:760px){
   header{padding:0 14px;height:58px;grid-template-columns:auto 1fr auto;}
@@ -288,6 +323,7 @@ header{
   .slide-arrow{width:38px;height:38px;font-size:1.05rem;}
   .slide-prev{left:12px;}
   .slide-next{right:12px;}
+  .hero-empty-card{padding:26px 22px;}
   .hero-bar{padding:12px 18px;gap:12px;letter-spacing:.12em;font-size:.58rem;}
   .hero-bar-event{font-size:.88rem;}
 }
@@ -311,9 +347,23 @@ header{
 .masonry-item{break-inside:avoid;margin-bottom:10px;position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);}
 .masonry-item img{width:100%;height:auto;display:block;object-fit:contain;transition:filter .3s;pointer-events:none;background:#111;}
 .masonry-item:hover img{filter:brightness(.88);}
-.masonry-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,10,12,.6) 0%,transparent 50%);opacity:0;transition:opacity .3s;display:flex;align-items:flex-end;padding:10px;}
+.masonry-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,10,12,.6) 0%,transparent 50%);opacity:0;transition:opacity .3s;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:10px;}
 .masonry-item:hover .masonry-overlay{opacity:1;}
 .masonry-dl{display:inline-flex;align-items:center;gap:4px;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--white);font-family:var(--sans);font-weight:500;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px);padding:4px 9px;border-radius:2px;text-decoration:none;}
+.gallery-actions{display:none;align-items:center;justify-content:space-between;gap:12px;margin:0 32px 16px;padding:12px 14px;background:rgba(255,255,255,.56);border:1px solid var(--border);border-radius:3px;}
+.gallery-actions.show{display:flex;}
+.gallery-actions-left,.gallery-actions-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.select-count{font-size:.72rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+.batch-btn{display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:2px;border:1px solid var(--ink);background:transparent;color:var(--ink);font-family:var(--sans);font-size:.66rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+.batch-btn:hover{background:var(--ink);color:var(--paper);}
+.batch-btn-fill{background:var(--gold);border-color:var(--gold);color:var(--white);}
+.batch-btn-fill:hover{background:var(--gold2);border-color:var(--gold2);color:var(--white);}
+.batch-btn:disabled{opacity:.42;cursor:not-allowed;}
+.photo-select{display:inline-flex;align-items:center;gap:6px;color:var(--white);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;background:rgba(10,10,12,.58);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px);padding:4px 8px;border-radius:2px;cursor:pointer;}
+.photo-select input{accent-color:var(--gold);width:14px;height:14px;}
+.progressive-img{transition:opacity .35s ease,filter .35s ease;}
+.progressive-img[data-upgraded="false"]{filter:blur(1px) saturate(.88);opacity:.92;}
+.progressive-img[data-upgraded="true"]{filter:none;opacity:1;}
 
 /* ── LIGHTBOX ── */
 .lightbox{display:none;position:fixed;inset:0;z-index:500;background:rgba(10,10,12,.96);align-items:center;justify-content:center;padding:20px;flex-direction:column;gap:14px;}
@@ -396,6 +446,8 @@ header{
 .result-item:hover img{transform:scale(1.03);}
 .result-dl{position:absolute;bottom:6px;right:6px;background:rgba(10,10,12,.78);color:var(--white);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:2px;text-decoration:none;opacity:0;transition:opacity .2s;}
 .result-item:hover .result-dl{opacity:1;}
+.result-select{position:absolute;top:6px;left:6px;background:rgba(10,10,12,.72);color:var(--white);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:2px;}
+.result-select input{accent-color:var(--gold);vertical-align:middle;margin-right:4px;}
 .alert{padding:10px 14px;border-radius:2px;font-size:.77rem;margin-bottom:12px;display:none;line-height:1.5;}
 .alert.show{display:block;}
 .alert-error{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.2);color:var(--error);}
@@ -421,7 +473,7 @@ img{-webkit-user-drag:none;}
 <!-- HEADER -->
 <header>
   <div></div>
-  <div class="brand">KV EvenTech<span class="brand-sub">Your Event Tech Solutions</span></div>
+  <div class="brand">KV EvenTech<span class="brand-sub">Your Event Gallery Specialists</span></div>
   <div class="header-right">
     <button class="hbtn hbtn-outline" onclick="openPinModal()">⊞ View All</button>
     <button class="hbtn hbtn-fill" onclick="openFindOverlay()">◎ Find Mine</button>
@@ -441,6 +493,13 @@ img{-webkit-user-drag:none;}
     <!-- Slides injected by JS -->
     <button class="slide-arrow slide-prev" onclick="slidePrev()">‹</button>
     <button class="slide-arrow slide-next" onclick="slideNext()">›</button>
+    <div class="hero-empty" id="hero-empty">
+      <div class="hero-empty-card">
+        <div class="hero-empty-kicker">Gallery in progress</div>
+        <div class="hero-empty-title">The memories are lining up backstage.</div>
+        <div class="hero-empty-sub">We are still waiting for the event photos to arrive. Check back soon and this space will bloom into the full gallery.</div>
+      </div>
+    </div>
     <div class="slide-info">
       <div class="slide-kicker">Featured Gallery</div>
       <div class="slide-event-name" id="slide-event-name"></div>
@@ -476,6 +535,17 @@ img{-webkit-user-drag:none;}
 </div>
 
 <!-- MASONRY GALLERY -->
+<div class="gallery-actions" id="gallery-actions">
+  <div class="gallery-actions-left">
+    <button class="batch-btn" id="select-all-btn" onclick="toggleSelectAll()">Select All</button>
+    <button class="batch-btn" onclick="clearSelection()">Clear</button>
+    <span class="select-count" id="select-count">0 selected</span>
+  </div>
+  <div class="gallery-actions-right">
+    <button class="batch-btn batch-btn-fill" id="download-selected-btn" onclick="downloadSelected()" disabled>Download Selected</button>
+    <button class="batch-btn" onclick="downloadAllPhotos()">Download All</button>
+  </div>
+</div>
 <div class="masonry-wrap">
   <div class="masonry" id="masonry-grid">
     <!-- Skeletons -->
@@ -625,9 +695,15 @@ const EVENT_ID = (() => {
 const MSGS = ['Scanning your face…','Searching through photos…','Matching faces…','Almost there…'];
 
 // ── STATE ─────────────────────────────────────────────────────
+const EXTRA_MSGS = [
+  '"Every picture tells a story. We are finding yours."',
+  '"Good memories deserve a graceful entrance."',
+  '"Hold tight. Your best frames may be one blink away."'
+];
 let eventData      = null;
 let allPhotos      = [];
 let currentResults = [];
+let selectedPhotos = new Set();
 let galleryUnlocked = false;
 let lbIndex        = 0;
 let cameraStream   = null;
@@ -640,6 +716,8 @@ let slidePhotos    = [];
 let currentSlide   = 0;
 let slideAnimating = false;
 let slideInterval  = null;
+let heroRetryCount = 0;
+const HERO_MAX_RETRIES = 12;
 
 // ── INIT ──────────────────────────────────────────────────────
 async function init() {
@@ -657,7 +735,7 @@ async function init() {
 
     // Header info
     document.getElementById('slide-event-name').textContent = data.name || '';
-    document.getElementById('slide-date').textContent = data.event_date ? '📅 ' + formatDate(data.event_date) : '';
+    document.getElementById('slide-date').textContent = data.event_date ? '📅 ' + data.event_date : '';
     document.getElementById('bar-event-name').textContent = data.name || '';
     document.getElementById('bar-photo-count').textContent = data.photo_count ? data.photo_count + ' photos' : '';
     document.title = (data.name || 'KV EvenTech') + ' · Photos';
@@ -694,25 +772,42 @@ async function fetchAndBuildHero() {
     const data = await res.json();
     if (!data.ready) {
       // Not ready yet — retry in 3 seconds
+      heroRetryCount += 1;
+      if (heroRetryCount >= HERO_MAX_RETRIES) {
+        showHeroWaitingState();
+        return;
+      }
       setTimeout(fetchAndBuildHero, 3000);
       return;
     }
-    const slideSrcs  = (data.slideshow   || []).map(bestPhotoUrl).filter(Boolean);
-    const sidePhotos = (data.side_photos || []).map(bestPhotoUrl).filter(Boolean);
-    buildSlideshow(slideSrcs);
+    heroRetryCount = 0;
+    const slidePhotos = (data.slideshow || []).map(photoUrls).filter(p => p.thumb || p.display);
+    const sidePhotos = (data.side_photos || []).map(photoUrls).filter(p => p.thumb);
+    buildSlideshow(slidePhotos);
     buildSideColumns(sidePhotos);
   } catch(err) {
     console.error('Banner fetch error:', err);
+    heroRetryCount += 1;
+    if (heroRetryCount >= HERO_MAX_RETRIES) {
+      showHeroWaitingState();
+      return;
+    }
     setTimeout(fetchAndBuildHero, 5000);
   }
 }
 
 async function buildHero(data) {
   // Legacy — kept for compatibility
-  const slideSrcs  = (data.slideshow   || []).map(bestPhotoUrl).filter(Boolean);
-  const sidePhotos = (data.side_photos || []).map(bestPhotoUrl).filter(Boolean);
-  buildSlideshow(slideSrcs);
+  const slidePhotos = (data.slideshow || []).map(photoUrls).filter(p => p.thumb || p.display);
+  const sidePhotos = (data.side_photos || []).map(photoUrls).filter(p => p.thumb);
+  buildSlideshow(slidePhotos);
   buildSideColumns(sidePhotos);
+}
+
+function showHeroWaitingState() {
+  const empty = document.getElementById('hero-empty');
+  if (empty) empty.classList.add('show');
+  document.getElementById('bar-photo-count').textContent = 'Waiting for photos';
 }
 
 function bestPhotoUrl(photo) {
@@ -720,8 +815,8 @@ function bestPhotoUrl(photo) {
   if (typeof photo === 'string') return photo;
   const nested = photo.urls || photo.variants || photo.images || {};
   return photo.original_url || photo.originalUrl || photo.original ||
-         photo.full_url || photo.fullUrl || photo.full ||
-         photo.highres_url || photo.highResUrl || photo.highres || photo.high_res_url ||
+         photo.highres_url || photo.full_url || photo.fullUrl || 
+         photo.full || photo.highres || photo.high_res_url ||
          photo.large_url || photo.largeUrl || photo.large ||
          photo.image_url || photo.imageUrl || photo.photo_url || photo.photoUrl ||
          photo.file_url || photo.fileUrl || photo.download_url || photo.downloadUrl ||
@@ -730,32 +825,78 @@ function bestPhotoUrl(photo) {
          photo.url || photo.src || photo.thumb_url || photo.thumbUrl || '';
 }
 
-function galleryPhotoUrl(photo) {
-  if (!photo) return '';
-  return photo.download_url || photo.downloadUrl || photo.original_url || photo.originalUrl ||
-         photo.full_url || photo.fullUrl || photo.large_url || photo.largeUrl ||
-         photo.url || photo.src || photo.thumbnail || photo.thumb_url || '';
+function photoUrls(photo) {
+  const nested = (photo && (photo.urls || photo.variants || photo.images)) || {};
+  const thumb = !photo ? '' : (typeof photo === 'string' ? photo :
+    photo.thumbnail || photo.thumb_url || photo.thumbUrl || photo.thumb ||
+    nested.thumbnail || nested.thumb || bestPhotoUrl(photo));
+  const display = !photo ? '' : (typeof photo === 'string' ? photo :
+    photo.display_url || photo.displayUrl || photo.preview_url || photo.previewUrl ||
+    photo.original_url || photo.originalUrl || photo.original ||
+    photo.highres_url || photo.highresUrl || photo.highres || photo.high_res_url ||
+    photo.full_url || photo.fullUrl || photo.full ||
+    photo.large_url || photo.largeUrl || photo.large ||
+    nested.display || nested.original || nested.highres || nested.full || nested.large ||
+    photo.download_url || photo.downloadUrl || thumb);
+  const download = !photo ? '' : (typeof photo === 'string' ? photo :
+    photo.download_url || photo.downloadUrl || display || thumb);
+  return {thumb, display, download, filename: (photo && photo.filename) || 'photo.jpg'};
 }
 
-function buildSlideshow(srcs) {
+function galleryPhotoUrl(photo) {
+  if (!photo) return '';
+  return photoUrls(photo).thumb;
+}
+
+function displayPhotoUrl(photo) {
+  return photoUrls(photo).display;
+}
+
+function originalDownloadUrl(photo) {
+  return photoUrls(photo).download;
+}
+
+function escapeHtml(value) {
+  return String(value || '').replace(/[&<>"']/g, ch => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  }[ch]));
+}
+
+function upgradeImage(img, highSrc) {
+  if (!img || !highSrc || img.src.endsWith(highSrc)) return;
+  const hi = new Image();
+  hi.onload = () => {
+    img.src = highSrc;
+    img.dataset.upgraded = 'true';
+  };
+  hi.src = highSrc;
+}
+
+function buildSlideshow(photos) {
   const container = document.getElementById('slideshow');
   const dotsEl    = document.getElementById('slide-dots');
-  slidePhotos = srcs;
+  slidePhotos = photos;
 
-  if (!srcs.length) {
+  if (!photos.length) {
     // Fallback — show plain gradient
     container.style.background = 'linear-gradient(135deg, #2a2825 0%, #1a1715 100%)';
+    showHeroWaitingState();
     return;
   }
 
+  const empty = document.getElementById('hero-empty');
+  if (empty) empty.classList.remove('show');
+
   // Create slide elements
-  srcs.forEach((src, i) => {
+  photos.forEach((photo, i) => {
+    const thumb = photo.thumb || photo.display;
+    const high = photo.display || thumb;
     const slide = document.createElement('div');
     slide.className = 'slide' + (i === 0 ? ' flip-in' : ' behind');
     slide.id = 'slide-' + i;
     slide.innerHTML = `
-      <img class="slide-bg" src="${src}" alt="" aria-hidden="true" draggable="false"/>
-      <img class="slide-main" src="${src}" alt="Slide ${i+1}" oncontextmenu="return false" draggable="false" loading="${i === 0 ? 'eager' : 'lazy'}"/>
+      <img class="slide-bg progressive-img" src="${thumb}" alt="" aria-hidden="true" draggable="false" data-upgraded="false"/>
+      <img class="slide-main progressive-img" src="${thumb}" alt="Slide ${i+1}" oncontextmenu="return false" draggable="false" loading="${i === 0 ? 'eager' : 'lazy'}" data-upgraded="false"/>
     `;
     // Insert before arrows/info
     container.insertBefore(slide, container.querySelector('.slide-arrow'));
@@ -765,6 +906,10 @@ function buildSlideshow(srcs) {
     dot.className = 'dot-item' + (i === 0 ? ' active' : '');
     dot.onclick = () => goToSlide(i);
     dotsEl.appendChild(dot);
+
+    setTimeout(() => {
+      slide.querySelectorAll('.progressive-img').forEach(img => upgradeImage(img, high));
+    }, i === 0 ? 250 : 1200 + i * 450);
   });
 
   // Auto advance
@@ -789,10 +934,10 @@ function buildSideColumns(photos) {
   leftTrack.innerHTML = '';
   rightTrack.innerHTML = '';
 
-  leftAll.forEach(src => {
+  leftAll.forEach(photo => {
     const img = document.createElement('img');
     img.className = 'side-img';
-    img.src = src;
+    img.src = photo.thumb;
     img.loading = 'lazy';
     img.decoding = 'async';
     img.draggable = false;
@@ -800,10 +945,10 @@ function buildSideColumns(photos) {
     leftTrack.appendChild(img);
   });
 
-  rightAll.forEach(src => {
+  rightAll.forEach(photo => {
     const img = document.createElement('img');
     img.className = 'side-img';
-    img.src = src;
+    img.src = photo.thumb;
     img.loading = 'lazy';
     img.decoding = 'async';
     img.draggable = false;
@@ -936,10 +1081,13 @@ async function submitPin() {
 // ── GALLERY ───────────────────────────────────────────────────
 function unlockGallery(photos) {
   galleryUnlocked = true; allPhotos = photos;
+  selectedPhotos.clear();
   document.getElementById('gallery-locked').style.display = 'none';
   document.getElementById('masonry-grid').style.display = 'block';
+  document.getElementById('gallery-actions').classList.add('show');
   document.getElementById('photo-count').textContent = photos.length + ' photos';
   renderMasonry(photos);
+  updateSelectionUI();
 }
 
 function renderMasonry(photos) {
@@ -949,12 +1097,17 @@ function renderMasonry(photos) {
     const item = document.createElement('div');
     item.className = 'masonry-item';
     const displaySrc = galleryPhotoUrl(p);
+    const downloadUrl = originalDownloadUrl(p);
+    const filename = escapeHtml(p.filename || 'photo.jpg');
     item.innerHTML = `
       <img src="${displaySrc}" alt="Photo ${i+1}" loading="lazy"
            oncontextmenu="return false" draggable="false"
            onerror="this.closest('.masonry-item').style.display='none'">
       <div class="masonry-overlay">
-        <a class="masonry-dl" href="${p.download_url}" download="${p.filename}" onclick="event.stopPropagation()">⬇ Download</a>
+        <label class="photo-select" onclick="event.stopPropagation()">
+          <input type="checkbox" data-photo-index="${i}" onchange="togglePhotoSelection(${i}, this.checked)"> Select
+        </label>
+        <a class="masonry-dl" href="${downloadUrl}" download="${filename}" onclick="event.stopPropagation()">Download</a>
       </div>`;
     item.addEventListener('click', () => openLb(i));
     grid.appendChild(item);
@@ -962,11 +1115,62 @@ function renderMasonry(photos) {
 }
 
 // ── LIGHTBOX ──────────────────────────────────────────────────
+function togglePhotoSelection(index, checked) {
+  if (checked) selectedPhotos.add(index);
+  else selectedPhotos.delete(index);
+  updateSelectionUI();
+}
+
+function toggleSelectAll() {
+  if (selectedPhotos.size === allPhotos.length) selectedPhotos.clear();
+  else allPhotos.forEach((_, i) => selectedPhotos.add(i));
+  document.querySelectorAll('#masonry-grid input[type="checkbox"]').forEach((cb, i) => {
+    cb.checked = selectedPhotos.has(i);
+  });
+  updateSelectionUI();
+}
+
+function clearSelection() {
+  selectedPhotos.clear();
+  document.querySelectorAll('#masonry-grid input[type="checkbox"]').forEach(cb => cb.checked = false);
+  updateSelectionUI();
+}
+
+function updateSelectionUI() {
+  const count = selectedPhotos.size;
+  const total = allPhotos.length;
+  document.getElementById('select-count').textContent = count + ' selected';
+  document.getElementById('download-selected-btn').disabled = count === 0;
+  document.getElementById('select-all-btn').textContent = count === total && total ? 'Unselect All' : 'Select All';
+}
+
+function triggerDownload(photo, delay = 0) {
+  const url = originalDownloadUrl(photo);
+  if (!url) return;
+  setTimeout(() => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = photo.filename || 'photo.jpg';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }, delay);
+}
+
+function downloadSelected() {
+  Array.from(selectedPhotos).forEach((index, i) => triggerDownload(allPhotos[index], i * 220));
+}
+
+function downloadAllPhotos() {
+  allPhotos.forEach((photo, i) => triggerDownload(photo, i * 220));
+}
+
 function openLb(i) {
   const photos = galleryUnlocked ? allPhotos : currentResults;
   lbIndex = i; const p = photos[i]; if (!p) return;
-  document.getElementById('lb-img').src = p.download_url;
-  document.getElementById('lb-dl').href = p.download_url;
+  document.getElementById('lb-img').src = displayPhotoUrl(p);
+  document.getElementById('lb-dl').href = originalDownloadUrl(p);
   document.getElementById('lb-dl').download = p.filename || 'photo.jpg';
   document.getElementById('lightbox').classList.add('open');
 }
@@ -985,7 +1189,11 @@ function lbNav(dir, e) {
 
 // ── FIND MY PHOTOS ────────────────────────────────────────────
 function openFindOverlay() { document.getElementById('find-overlay').classList.add('open'); showFindStep('welcome'); }
-function closeFindOverlay() { stopCamera(); document.getElementById('find-overlay').classList.remove('open'); }
+function closeFindOverlay() {
+  stopCamera();
+  stopMsgs();
+  document.getElementById('find-overlay').classList.remove('open');
+}
 function showFindStep(s) {
   ['welcome','camera','upload','results'].forEach(x => { const el=document.getElementById('find-'+x); if(el) el.style.display='none'; });
   document.getElementById('find-loading').classList.remove('show');
@@ -1103,20 +1311,29 @@ function renderResults(data) {
   grid.innerHTML=photos.map((p,i)=>`
     <div class="result-item" onclick="openResultLb(${i})">
       <img src="${galleryPhotoUrl(p)}" loading="lazy" oncontextmenu="return false" draggable="false">
-      <a class="result-dl" href="${p.download_url}" download="${p.filename}" onclick="event.stopPropagation()">⬇ Save</a>
+      <a class="result-dl" href="${originalDownloadUrl(p)}" download="${escapeHtml(p.filename || 'photo.jpg')}" onclick="event.stopPropagation()">Save</a>
     </div>`).join('');
 }
 function openResultLb(i) {
   const p=currentResults[i]; if(!p) return;
   lbIndex=i;
-  document.getElementById('lb-img').src=p.download_url;
-  document.getElementById('lb-dl').href=p.download_url;
+  document.getElementById('lb-img').src=displayPhotoUrl(p);
+  document.getElementById('lb-dl').href=originalDownloadUrl(p);
   document.getElementById('lb-dl').download=p.filename||'photo.jpg';
   document.getElementById('lightbox').classList.add('open');
 }
 
 // LOADING MSGS
-function startMsgs(){let i=0;document.getElementById('loader-msg').textContent=MSGS[0];loadingTimer=setInterval(()=>{i=(i+1)%MSGS.length;document.getElementById('loader-msg').textContent=MSGS[i];},2000);}
+function startMsgs(){
+  const messages = MSGS.concat(EXTRA_MSGS);
+  let i=0;
+  stopMsgs();
+  document.getElementById('loader-msg').textContent=messages[0];
+  loadingTimer=setInterval(()=>{
+    i=(i+1)%messages.length;
+    document.getElementById('loader-msg').textContent=messages[i];
+  },2000);
+}
 function stopMsgs(){if(loadingTimer){clearInterval(loadingTimer);loadingTimer=null;}}
 
 // UTILS
@@ -1129,22 +1346,6 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'&&document.getElementById('lightbox').classList.contains('open'))lbNav(1);
 });
 document.getElementById('modal-pin').addEventListener('click',e=>{if(e.target===document.getElementById('modal-pin'))closeModal();});
-
-// ── DATE FORMAT ──────────────────────────────────────────────
-function formatDate(dateStr) {
-  if (!dateStr) return '';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d)) return dateStr;
-    const day = d.getDate();
-    const suffix = day % 10 === 1 && day !== 11 ? 'st'
-                 : day % 10 === 2 && day !== 12 ? 'nd'
-                 : day % 10 === 3 && day !== 13 ? 'rd' : 'th';
-    const months = ['January','February','March','April','May','June',
-                    'July','August','September','October','November','December'];
-    return day + suffix + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
-  } catch(e) { return dateStr; }
-}
 
 init();
 </script>
