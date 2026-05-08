@@ -856,12 +856,23 @@ let slideAnimating = false;
 let slideInterval  = null;
 let heroRetryCount = 0;
 const HERO_MAX_RETRIES = 12;
+const FETCH_TIMEOUT_MS = 15000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {...options, signal: controller.signal});
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // ── INIT ──────────────────────────────────────────────────────
 async function init() {
   if (!EVENT_ID) { showError('No event specified in the URL.'); return; }
   try {
-    const res  = await fetch('/api/event/' + EVENT_ID);
+    const res  = await fetchWithTimeout('/api/event/' + EVENT_ID);
     if (!res.ok) throw new Error('Event not found.');
     const data = await res.json();
     if (data.expired) {
@@ -889,7 +900,10 @@ async function init() {
     hideLdr();
     document.getElementById('main-content').style.display = 'block';
 
-  } catch(err) { showError(err.message); }
+  } catch(err) {
+    const msg = err.name === 'AbortError' ? 'The gallery is taking too long to respond. Please refresh in a moment.' : err.message;
+    showError(msg);
+  }
 }
 
 function hideLdr() {
@@ -906,7 +920,7 @@ function showError(msg) {
 // ── HERO BUILD ────────────────────────────────────────────────
 async function fetchAndBuildHero() {
   try {
-    const res  = await fetch('/api/event/' + EVENT_ID + '/banner-photos');
+    const res  = await fetchWithTimeout('/api/event/' + EVENT_ID + '/banner-photos', {}, 10000);
     const data = await res.json();
     if (!data.ready) {
       // Not ready yet — retry in 3 seconds
