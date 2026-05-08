@@ -1,5 +1,6 @@
 from __future__ import annotations
 import os, io, time, pickle, threading, logging, json, random, zipfile
+from urllib.parse import quote
 import numpy as np
 import cv2
 from contextlib import asynccontextmanager
@@ -201,7 +202,8 @@ def _build_banner_bg(event_id: str, event: dict):
             if fid:
                 slideshow.append({
                     "filename":  fn,
-                    "thumb_url": f"/api/photo/{fid}?size=original",
+                    "thumb_url": f"/api/photo/{fid}?size=thumb&event_id={event_id}",
+                    "display_url": f"/api/photo/{fid}?size=original&event_id={event_id}",
                 })
                 log.info("Slideshow: added %s", fn)
             else:
@@ -212,14 +214,15 @@ def _build_banner_bg(event_id: str, event: dict):
             for f in all_files[:5]:
                 slideshow.append({
                     "filename":  f["name"],
-                    "thumb_url": f"/api/photo/{f['id']}?size=thumb",
+                    "thumb_url": f"/api/photo/{f['id']}?size=thumb&event_id={event_id}",
+                    "display_url": f"/api/photo/{f['id']}?size=original&event_id={event_id}",
                 })
 
         # Random side photos — shuffle and pick 24
         shuffled = list(all_files)
         random.shuffle(shuffled)
         side_photos = [
-            {"filename": f["name"], "thumb_url": f"/api/photo/{f['id']}?size=thumb"}
+            {"filename": f["name"], "thumb_url": f"/api/photo/{f['id']}?size=thumb&event_id={event_id}"}
             for f in shuffled[:24]
         ]
 
@@ -423,7 +426,8 @@ async def verify_pin(event_id: str, req: PinRequest):
                 photos.append({
                     "filename":     filename,
                     "thumbnail":    f"/api/photo/{fid}?size=thumb&event_id={event_id}",
-                    "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}",
+                    "display_url":  f"/api/photo/{fid}?size=original&event_id={event_id}",
+                    "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}&filename={quote(filename)}",
                 })
     return {"valid": True, "photos": photos}
 
@@ -493,7 +497,8 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
         results.append({
             "filename":     filename,
             "thumbnail":    f"/api/photo/{fid}?size=thumb&event_id={event_id}",
-            "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}",
+            "display_url":  f"/api/photo/{fid}?size=original&event_id={event_id}",
+            "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}&filename={quote(filename)}",
             "score":        round(float(score), 4),
         })
 
@@ -508,13 +513,14 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
 # PHOTO STREAMING FROM DRIVE
 # ---------------------------------------------------------------------------
 @app.get("/api/photo/{drive_file_id}")
-async def stream_photo(drive_file_id: str, size: str = "full", event_id: str = ""):
+async def stream_photo(drive_file_id: str, size: str = "full", event_id: str = "", filename: str = ""):
     try:
         drv = get_drive()
         img_bytes, mime = drv.download_file(drive_file_id, size=size)
         headers = {}
         if size == "full":
-            headers["Content-Disposition"] = f'attachment; filename="photo_{drive_file_id[:8]}.jpg"'
+            safe_name = filename or f"photo_{drive_file_id[:8]}.jpg"
+            headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(safe_name)}"
             track_event(event_id, "downloads", detail={"drive_file_id": drive_file_id[:12]})
         else:
             track_event(event_id, "thumb_views")
