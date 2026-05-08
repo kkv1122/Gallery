@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>KV EvenTech</title>
@@ -15,15 +14,6 @@
   --serif:'Cormorant Garamond',Georgia,serif;
   --sans:'Outfit',sans-serif;
 }
-  img {
-  decoding: async;
-  loading: lazy;
-}
-
-.side-track img {
-  will-change: transform;
-  transform: translateZ(0); /* GPU acceleration */
-}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 html{scroll-behavior:smooth;}
 body{background:var(--paper);color:var(--ink);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
@@ -34,8 +24,8 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:1000;
 /* ── HEADER ── */
 header{
   position:fixed;top:0;left:0;right:0;z-index:200;
-  background:rgba(245,245,245,0.2);backdrop-filter:blur(20px) saturate(1.15);
-  border-bottom:1px solid rgba(212,175,55,.28);
+  background:rgba(245,242,238,0.2);backdrop-filter:blur(20px) saturate(1.15);
+  border-bottom:1px solid rgba(255,255,255,.28);
   box-shadow:0 12px 32px rgba(10,10,12,.06);
   padding:0 24px;height:60px;
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
@@ -49,123 +39,6 @@ header{
 .hbtn-fill{background:var(--gold);color:var(--white);border:1px solid var(--gold);}
 .hbtn-fill:hover{background:var(--gold2);border-color:var(--gold2);}
 
-/* ── FOOTER ── */
-footer {
-  background: var(--ink);
-  color: var(--paper);
-  padding: 30px 20px 20px;
-  border-top: 1px solid rgba(212,175,90,.15);
-  font-family: var(--sans);
-}
-
-.footer-content {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
-  gap: 40px;
-}
-
-.footer-brand {
-  font-family: var(--serif);
-  font-size: 1.8rem;
-  font-weight: 300;
-  letter-spacing: .04em;
-  color: var(--gold2);
-  margin-bottom: 12px;
-}
-
-.footer-brand-sub {
-  font-size: .95rem;
-  color: var(--muted);
-  margin-bottom: 20px;
-}
-
-.footer-text {
-  color: rgba(245,242,238,.75);
-  line-height: 1.7;
-  font-size: .9rem;
-}
-
-.footer-links h4 {
-  font-family: var(--serif);
-  font-size: 1.1rem;
-  margin-bottom: 16px;
-  color: var(--gold);
-}
-
-.footer-links ul {
-  list-style: none;
-}
-
-.footer-links a {
-  color: rgba(245,242,238,.8);
-  text-decoration: none;
-  display: block;
-  padding: 6px 0;
-  transition: all .2s;
-}
-
-.footer-links a:hover {
-  color: var(--gold2);
-  padding-left: 4px;
-}
-
-.footer-contact {
-  font-size: .9rem;
-}
-
-.footer-contact a {
-  color: var(--gold2);
-  text-decoration: none;
-}
-
-.footer-contact a:hover {
-  text-decoration: underline;
-}
-
-.footer-bottom {
-  margin-top: 20px;
-  padding-top: 5px;
-  border-top: 1px solid rgba(255,255,255,.08);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: space-between;
-  align-items: center;
-  font-size: .75rem;
-  color: var(--muted);
-}
-
-.social-links {
-  display: flex;
-  gap: 16px;
-}
-
-.social-links a {
-  color: var(--muted);
-  font-size: 1.4rem;
-  transition: color .3s;
-}
-
-.social-links a:hover {
-  color: var(--gold2);
-}
-
-@media (max-width: 768px) {
-  .footer-content {
-    grid-template-columns: 1fr;
-    text-align: center;
-    gap: 36px;
-  }
-  
-  .footer-bottom {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-  
 /* ── HERO BANNER ── */
 .hero{
   margin-top:60px;
@@ -219,13 +92,13 @@ footer {
 }
 .left-col::after{
   background:
-    linear-gradient(to right,rgba(10,10,12,.3) 0%,rgba(10,10,12,.1) 100%),
-    linear-gradient(to bottom,rgba(10,10,12,.3),transparent 35%,rgba(10,10,12,.3) 100%);
+    linear-gradient(to right,rgba(10,10,12,.68) 0%,rgba(10,10,12,.1) 100%),
+    linear-gradient(to bottom,rgba(10,10,12,.32),transparent 35%,rgba(10,10,12,.5) 100%);
 }
 .right-col::after{
   background:
-    linear-gradient(to left,rgba(10,10,12,.3) 0%,rgba(10,10,12,.1) 100%),
-    linear-gradient(to bottom,rgba(10,10,12,.3),transparent 35%,rgba(10,10,12,.3) 100%);
+    linear-gradient(to left,rgba(10,10,12,.68) 0%,rgba(10,10,12,.1) 100%),
+    linear-gradient(to bottom,rgba(10,10,12,.32),transparent 35%,rgba(10,10,12,.5) 100%);
 }
 
 .side-track{
@@ -243,16 +116,12 @@ footer {
 .side-img{
   width:100%;
   height:auto;
-  max-height: none;
   break-inside:avoid;
   display:block;
   margin:0 0 8px;
   opacity:.9;
-  filter:saturate(1.05) contrast(1.1);
+  filter:saturate(.92) contrast(1.04);
   background:#0f0d0c;
-  image-orientation: from-image;
-  content-visibility: auto;
-  contain: layout paint;
 }
 
 /* ── CENTER SLIDESHOW ── */
@@ -262,7 +131,7 @@ footer {
   overflow:hidden;
   border:0;
   box-shadow:0 34px 90px rgba(0,0,0,.5);
-  margin:22px 0px;
+  margin:22px -36px;
 }
 
 .slide{
@@ -385,41 +254,6 @@ footer {
   border-top:1px solid rgba(255,255,255,.08);
 }
 .hero-bar-event{font-family:var(--serif);font-size:1.05rem;font-weight:300;letter-spacing:.05em;font-style:italic;color:var(--gold2);}
-.hero-empty{
-  position:absolute;inset:0;z-index:5;
-  display:none;align-items:center;justify-content:center;
-  padding:32px;text-align:center;
-}
-.hero-empty.show{display:flex;}
-.hero-empty-card{
-  max-width:560px;
-  padding:34px 30px;
-  border:1px solid rgba(255,255,255,.16);
-  background:rgba(15,13,12,.52);
-  backdrop-filter:blur(14px);
-  box-shadow:0 24px 70px rgba(0,0,0,.28);
-}
-.hero-empty-kicker{
-  font-size:.68rem;
-  letter-spacing:.24em;
-  text-transform:uppercase;
-  color:rgba(255,255,255,.62);
-  margin-bottom:12px;
-}
-.hero-empty-title{
-  font-family:var(--serif);
-  font-size:clamp(2rem,4.8vw,3.6rem);
-  font-weight:300;
-  line-height:1.05;
-  color:var(--white);
-}
-.hero-empty-sub{
-  margin-top:14px;
-  font-size:.82rem;
-  line-height:1.7;
-  letter-spacing:.04em;
-  color:rgba(255,255,255,.74);
-}
 
 @media(max-width:760px){
   header{padding:0 14px;height:58px;grid-template-columns:auto 1fr auto;}
@@ -443,7 +277,7 @@ footer {
   .side-track{display:flex;columns:auto;width:max-content;height:100%;padding:5px;}
   .side-track-b{animation:scrollSide 38s linear infinite;}
   @keyframes scrollSide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  .side-img{height:auto;width:100%;max-width:170px;margin:0 6px 0 0;object-fit:contain;}
+  .side-img{height:100%;width:auto;max-width:170px;margin:0 6px 0 0;object-fit:contain;}
   .slide-info{padding:24px 20px 48px;}
   .slide-kicker{font-size:.58rem;margin-bottom:8px;}
   .slide-kicker::before{width:28px;}
@@ -454,7 +288,6 @@ footer {
   .slide-arrow{width:38px;height:38px;font-size:1.05rem;}
   .slide-prev{left:12px;}
   .slide-next{right:12px;}
-  .hero-empty-card{padding:26px 22px;}
   .hero-bar{padding:12px 18px;gap:12px;letter-spacing:.12em;font-size:.58rem;}
   .hero-bar-event{font-size:.88rem;}
 }
@@ -531,8 +364,8 @@ footer {
 .method-icon{font-size:1.5rem;}
 .method-label{font-size:.73rem;font-weight:500;letter-spacing:.06em;}
 .method-desc{font-size:.63rem;color:var(--muted);text-align:center;}
-.cam-wrap{position:relative;border-radius:2px;overflow:hidden;background:var(--ink);margin-bottom:12px;border:1px solid var(--border);aspect-ratio: 1 / 1;}
-#video{width:100%;height: 100%;object-fit: cover;transform:scaleX(-1);}
+.cam-wrap{position:relative;border-radius:2px;overflow:hidden;background:var(--ink);margin-bottom:12px;border:1px solid var(--border);}
+#video{width:100%;display:block;transform:scaleX(-1);}
 .face-ring-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
 .face-ring{width:52%;aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(184,150,90,.5);box-shadow:0 0 0 9999px rgba(0,0,0,.22);animation:breathe 3s ease-in-out infinite;}
 @keyframes breathe{0%,100%{border-color:rgba(184,150,90,.3)}50%{border-color:rgba(184,150,90,.7)}}
@@ -559,7 +392,7 @@ footer {
 .results-lbl{font-size:.63rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
 .results-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
 .result-item{position:relative;border-radius:2px;overflow:hidden;background:var(--cream);cursor:pointer;}
-.result-item img{image-orientation: from-image;width:100%;display:block;object-fit:contain;height: auto;background:#000;transition:transform .4s;}
+.result-item img{width:100%;display:block;object-fit:contain;max-height:280px;background:#000;transition:transform .4s;}
 .result-item:hover img{transform:scale(1.03);}
 .result-dl{position:absolute;bottom:6px;right:6px;background:rgba(10,10,12,.78);color:var(--white);font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:2px;text-decoration:none;opacity:0;transition:opacity .2s;}
 .result-item:hover .result-dl{opacity:1;}
@@ -588,14 +421,12 @@ img{-webkit-user-drag:none;}
 <!-- HEADER -->
 <header>
   <div></div>
-  <div class="brand">KV EvenTech<span class="brand-sub">Your AI Event Gallery</span></div>
+  <div class="brand">KV EvenTech<span class="brand-sub">Your Event Tech Solutions</span></div>
   <div class="header-right">
     <button class="hbtn hbtn-outline" onclick="openPinModal()">⊞ View All</button>
     <button class="hbtn hbtn-fill" onclick="openFindOverlay()">◎ Find Mine</button>
   </div>
 </header>
-
-
 
 <!-- HERO BANNER — 3 PANEL -->
 <section class="hero" id="hero-section">
@@ -610,13 +441,6 @@ img{-webkit-user-drag:none;}
     <!-- Slides injected by JS -->
     <button class="slide-arrow slide-prev" onclick="slidePrev()">‹</button>
     <button class="slide-arrow slide-next" onclick="slideNext()">›</button>
-    <div class="hero-empty" id="hero-empty">
-      <div class="hero-empty-card">
-        <div class="hero-empty-kicker">Gallery in progress</div>
-        <div class="hero-empty-title">The memories are lining up backstage.</div>
-        <div class="hero-empty-sub">We are still waiting for the event photos to arrive. Check back soon and this space will bloom into the full gallery.</div>
-      </div>
-    </div>
     <div class="slide-info">
       <div class="slide-kicker">Featured Gallery</div>
       <div class="slide-event-name" id="slide-event-name"></div>
@@ -739,10 +563,11 @@ img{-webkit-user-drag:none;}
     <div id="find-camera" style="display:none">
       <div class="find-header">
         <div class="find-title">Take Selfie</div>
-        <div class="find-sub">Look at the camera and capture your photo.</div>
+        <div class="find-sub">Align your face in the oval then capture.</div>
       </div>
       <div class="cam-wrap" id="cam-wrap">
         <video id="video" autoplay playsinline></video>
+        <div class="face-ring-wrap"><div class="face-ring"></div></div>
       </div>
       <img id="preview-img" alt="Preview"/>
       <canvas id="snap"></canvas>
@@ -800,11 +625,6 @@ const EVENT_ID = (() => {
 const MSGS = ['Scanning your face…','Searching through photos…','Matching faces…','Almost there…'];
 
 // ── STATE ─────────────────────────────────────────────────────
-const EXTRA_MSGS = [
-  '"Every picture tells a story. We are finding yours."',
-  '"Good memories deserve a graceful entrance."',
-  '"Hold tight. Your best frames may be one blink away."'
-];
 let eventData      = null;
 let allPhotos      = [];
 let currentResults = [];
@@ -820,8 +640,6 @@ let slidePhotos    = [];
 let currentSlide   = 0;
 let slideAnimating = false;
 let slideInterval  = null;
-let heroRetryCount = 0;
-const HERO_MAX_RETRIES = 12;
 
 // ── INIT ──────────────────────────────────────────────────────
 async function init() {
@@ -839,7 +657,7 @@ async function init() {
 
     // Header info
     document.getElementById('slide-event-name').textContent = data.name || '';
-    document.getElementById('slide-date').textContent = data.event_date ? '📅 ' + data.event_date : '';
+    document.getElementById('slide-date').textContent = data.event_date ? '📅 ' + formatDate(data.event_date) : '';
     document.getElementById('bar-event-name').textContent = data.name || '';
     document.getElementById('bar-photo-count').textContent = data.photo_count ? data.photo_count + ' photos' : '';
     document.title = (data.name || 'KV EvenTech') + ' · Photos';
@@ -876,26 +694,15 @@ async function fetchAndBuildHero() {
     const data = await res.json();
     if (!data.ready) {
       // Not ready yet — retry in 3 seconds
-      heroRetryCount += 1;
-      if (heroRetryCount >= HERO_MAX_RETRIES) {
-        showHeroWaitingState();
-        return;
-      }
       setTimeout(fetchAndBuildHero, 3000);
       return;
     }
-    heroRetryCount = 0;
     const slideSrcs  = (data.slideshow   || []).map(bestPhotoUrl).filter(Boolean);
     const sidePhotos = (data.side_photos || []).map(bestPhotoUrl).filter(Boolean);
     buildSlideshow(slideSrcs);
     buildSideColumns(sidePhotos);
   } catch(err) {
     console.error('Banner fetch error:', err);
-    heroRetryCount += 1;
-    if (heroRetryCount >= HERO_MAX_RETRIES) {
-      showHeroWaitingState();
-      return;
-    }
     setTimeout(fetchAndBuildHero, 5000);
   }
 }
@@ -908,19 +715,13 @@ async function buildHero(data) {
   buildSideColumns(sidePhotos);
 }
 
-function showHeroWaitingState() {
-  const empty = document.getElementById('hero-empty');
-  if (empty) empty.classList.add('show');
-  document.getElementById('bar-photo-count').textContent = 'Waiting for photos';
-}
-
 function bestPhotoUrl(photo) {
   if (!photo) return '';
   if (typeof photo === 'string') return photo;
   const nested = photo.urls || photo.variants || photo.images || {};
   return photo.original_url || photo.originalUrl || photo.original ||
-         photo.highres_url || photo.full_url || photo.fullUrl || 
-         photo.full || photo.highres || photo.high_res_url ||
+         photo.full_url || photo.fullUrl || photo.full ||
+         photo.highres_url || photo.highResUrl || photo.highres || photo.high_res_url ||
          photo.large_url || photo.largeUrl || photo.large ||
          photo.image_url || photo.imageUrl || photo.photo_url || photo.photoUrl ||
          photo.file_url || photo.fileUrl || photo.download_url || photo.downloadUrl ||
@@ -931,8 +732,7 @@ function bestPhotoUrl(photo) {
 
 function galleryPhotoUrl(photo) {
   if (!photo) return '';
-  return photo.thumbnail || photo.thumb_url || photo.thumbUrl ||
-         photo.download_url || photo.downloadUrl || photo.original_url || photo.originalUrl ||
+  return photo.download_url || photo.downloadUrl || photo.original_url || photo.originalUrl ||
          photo.full_url || photo.fullUrl || photo.large_url || photo.largeUrl ||
          photo.url || photo.src || photo.thumbnail || photo.thumb_url || '';
 }
@@ -945,12 +745,8 @@ function buildSlideshow(srcs) {
   if (!srcs.length) {
     // Fallback — show plain gradient
     container.style.background = 'linear-gradient(135deg, #2a2825 0%, #1a1715 100%)';
-    showHeroWaitingState();
     return;
   }
-
-  const empty = document.getElementById('hero-empty');
-  if (empty) empty.classList.remove('show');
 
   // Create slide elements
   srcs.forEach((src, i) => {
@@ -958,12 +754,9 @@ function buildSlideshow(srcs) {
     slide.className = 'slide' + (i === 0 ? ' flip-in' : ' behind');
     slide.id = 'slide-' + i;
     slide.innerHTML = `
-      <img class="slide-bg" src="${src}" alt="" loading="lazy" decoding="async"/>
-      <img class="slide-main" src="${src}" alt="Slide ${i+1}" 
-       loading="${i === 0 ? 'eager' : 'lazy'}" 
-       decoding="async"
-       oncontextmenu="return false" draggable="false"/>
-`;
+      <img class="slide-bg" src="${src}" alt="" aria-hidden="true" draggable="false"/>
+      <img class="slide-main" src="${src}" alt="Slide ${i+1}" oncontextmenu="return false" draggable="false" loading="${i === 0 ? 'eager' : 'lazy'}"/>
+    `;
     // Insert before arrows/info
     container.insertBefore(slide, container.querySelector('.slide-arrow'));
 
@@ -1192,11 +985,7 @@ function lbNav(dir, e) {
 
 // ── FIND MY PHOTOS ────────────────────────────────────────────
 function openFindOverlay() { document.getElementById('find-overlay').classList.add('open'); showFindStep('welcome'); }
-function closeFindOverlay() {
-  stopCamera();
-  stopMsgs();
-  document.getElementById('find-overlay').classList.remove('open');
-}
+function closeFindOverlay() { stopCamera(); document.getElementById('find-overlay').classList.remove('open'); }
 function showFindStep(s) {
   ['welcome','camera','upload','results'].forEach(x => { const el=document.getElementById('find-'+x); if(el) el.style.display='none'; });
   document.getElementById('find-loading').classList.remove('show');
@@ -1327,16 +1116,7 @@ function openResultLb(i) {
 }
 
 // LOADING MSGS
-function startMsgs(){
-  const messages = MSGS.concat(EXTRA_MSGS);
-  let i=0;
-  stopMsgs();
-  document.getElementById('loader-msg').textContent=messages[0];
-  loadingTimer=setInterval(()=>{
-    i=(i+1)%messages.length;
-    document.getElementById('loader-msg').textContent=messages[i];
-  },2000);
-}
+function startMsgs(){let i=0;document.getElementById('loader-msg').textContent=MSGS[0];loadingTimer=setInterval(()=>{i=(i+1)%MSGS.length;document.getElementById('loader-msg').textContent=MSGS[i];},2000);}
 function stopMsgs(){if(loadingTimer){clearInterval(loadingTimer);loadingTimer=null;}}
 
 // UTILS
@@ -1350,45 +1130,23 @@ document.addEventListener('keydown',e=>{
 });
 document.getElementById('modal-pin').addEventListener('click',e=>{if(e.target===document.getElementById('modal-pin'))closeModal();});
 
+// ── DATE FORMAT ──────────────────────────────────────────────
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d)) return dateStr;
+    const day = d.getDate();
+    const suffix = day % 10 === 1 && day !== 11 ? 'st'
+                 : day % 10 === 2 && day !== 12 ? 'nd'
+                 : day % 10 === 3 && day !== 13 ? 'rd' : 'th';
+    const months = ['January','February','March','April','May','June',
+                    'July','August','September','October','November','December'];
+    return day + suffix + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+  } catch(e) { return dateStr; }
+}
+
 init();
 </script>
-<!-- FOOTER -->
-<footer>
-  <div class="footer-content">
-    <div>
-      <div class="footer-brand">KV EvenTech</div>
-      <div class="footer-brand-sub">Your AI Event Gallery</div>
-      <p class="footer-text">
-        Premium AI-powered event photography experience.<br>
-        Beautiful memories, instantly delivered.
-      </p>
-    </div>
-    <div>
-    </div>  
-    <div class="footer-contact">
-      <h4>Contact Us</h4>
-      <p>
-        Website: <a href="https://www.kveventech.in/">www.kveventech.in</a><br>
-        Email: <a href="mailto:hello@kveventech.in">hello@kveventech.in</a><br>
-        Phone: <a href="tel:+8688832528">+918688832528</a><br>
-        Whatsapp: <a href="https://wa.me/918688832528" target="_blank" class="fa fa-whatsapp social-icon"></a><br>
-        Follow Us: <a href="https://instagram.com/kv_eventech" target="_blank" class="fa fa-instagram social-icon"></a>
-      </p>
-    </div>
-  </div>
-
-  <div class="footer-bottom">
-    <div>
-      © 2026 KV EvenTech. All Rights Reserved.
-    </div>
-    <div>
-      Made with ❤️ for unforgettable moments
-    </div>
-    <div>
-      <a href="#" style="margin-right:20px;">Privacy</a>
-      <a href="#">Terms</a>
-    </div>
-  </div>
-</footer>
 </body>
 </html>
