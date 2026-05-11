@@ -263,13 +263,30 @@ header{
 
 .slide-bg{
   position:absolute;
-  inset:-24px;
-  width:calc(100% + 48px);
-  height:calc(100% + 48px);
+  inset:-30px;
+
+  width:calc(100% + 60px);
+  height:calc(100% + 60px);
+
   object-fit:cover;
-  opacity:.42;
-  filter:blur(50px) saturate(1.05) contrast(1.05);
-  transform:scale(1.05);
+
+  opacity:.28;
+
+  transform:scale(1.12);
+
+  filter:
+    blur(70px)
+    saturate(1.2)
+    brightness(.72)
+    contrast(1.05);
+
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+
+  will-change:transform, filter;
+
+  z-index:0;
 }
 .slide-main{
   position:absolute;
