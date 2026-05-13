@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, io, time, pickle, threading, logging, json, random, zipfile
+import os, io, time, pickle, threading, logging, json, random, zipfile, secrets, string
 from urllib.parse import quote
 import numpy as np
 import cv2
@@ -46,6 +46,59 @@ def save_events(events: dict):
 
 def get_event(event_id: str) -> dict:
     return load_events().get(str(event_id))
+
+PUBLIC_ID_ALPHABET = string.ascii_uppercase + string.digits
+
+def is_public_event_id(event_id: str) -> bool:
+    return len(event_id) == 4 and all(ch in string.ascii_letters + string.digits for ch in event_id)
+
+def generate_public_event_id(events: dict, length: int = 4) -> str:
+    for _ in range(100):
+        event_id = "".join(secrets.choice(PUBLIC_ID_ALPHABET) for _ in range(length))
+        if event_id not in events:
+            return event_id
+    raise RuntimeError("Could not generate a unique event link code.")
+
+def public_id_for_source_event(events: dict, source_event_id: str) -> str | None:
+    for event_id, info in events.items():
+        if str(info.get("source_event_id", "")) == str(source_event_id):
+            return event_id
+    return None
+
+def migrate_public_event_ids():
+    events = load_events()
+    if not events:
+        return
+
+    migrated = {}
+    changed = False
+    for old_id, info in events.items():
+        old_id = str(old_id)
+        if is_public_event_id(old_id):
+            migrated[old_id] = info
+            continue
+
+        new_id = generate_public_event_id({**events, **migrated})
+        info = dict(info)
+        info.setdefault("source_event_id", old_id)
+        migrated[new_id] = info
+        changed = True
+
+        old_pkl = os.path.join(PKL_FOLDER, f"event_{old_id}.pkl")
+        new_pkl = os.path.join(PKL_FOLDER, f"event_{new_id}.pkl")
+        if os.path.exists(old_pkl) and not os.path.exists(new_pkl):
+            os.replace(old_pkl, new_pkl)
+
+        with _analytics_lock:
+            analytics = load_analytics()
+            if old_id in analytics and new_id not in analytics:
+                analytics[new_id] = analytics.pop(old_id)
+                save_analytics(analytics)
+
+        log.info("Migrated public event link %s -> %s", old_id, new_id)
+
+    if changed:
+        save_events(migrated)
 
 # ---------------------------------------------------------------------------
 # ANALYTICS
@@ -285,6 +338,7 @@ def get_drive() -> DriveHelper:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info("🚀 Server starting …")
+    migrate_public_event_ids()
     threading.Thread(target=_load_model_bg, daemon=True).start()
     threading.Thread(target=preload_all_pkls, daemon=True).start()
     log.info("✅ Server ready.")
@@ -542,20 +596,23 @@ async def upload_pkl(request: Request, file: UploadFile = File(...)):
     require_admin(request)
     contents = await file.read()
     try:
-        data     = pickle.loads(contents)
-        event_id = str(data.get("event_id", ""))
-        if not event_id: raise ValueError("PKL missing event_id.")
+        data            = pickle.loads(contents)
+        source_event_id = str(data.get("event_id", "")).strip()
+        if not source_event_id: raise ValueError("PKL missing event_id.")
+        events = load_events()
+        event_id = public_id_for_source_event(events, source_event_id) or generate_public_event_id(events)
         pkl_path = os.path.join(PKL_FOLDER, f"event_{event_id}.pkl")
         with open(pkl_path, "wb") as f: f.write(contents)
-        events = load_events()
+        existing = events.get(event_id, {})
         events[event_id] = {
-            "name":             data.get("event_name", f"Event {event_id}"),
+            "source_event_id":  source_event_id,
+            "name":             data.get("event_name", existing.get("name", f"Event {source_event_id}")),
             "event_date":       data.get("event_date", ""),
             "expiry":           data.get("expiry", 0),
             "uploaded_at":      time.time(),
-            "drive_folder_id":  events.get(event_id, {}).get("drive_folder_id", ""),
-            "pin":              events.get(event_id, {}).get("pin", ""),
-            "slideshow_photos": events.get(event_id, {}).get("slideshow_photos", []),
+            "drive_folder_id":  existing.get("drive_folder_id", ""),
+            "pin":              existing.get("pin", ""),
+            "slideshow_photos": existing.get("slideshow_photos", []),
         }
         save_events(events)
         load_pkl_for_event(event_id)
