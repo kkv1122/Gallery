@@ -543,12 +543,13 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
             if pid not in best or score > best[pid]: best[pid] = score
 
     sorted_matches = sorted(best.items(), key=lambda x: x[1], reverse=True)
-    drv     = get_drive()
+    drv = get_drive()
+    file_map = {f["name"]: f["id"] for f in drv.list_folder(drive_folder_id)}
     results = []
     for photo_id, score in sorted_matches:
         filename = filenames.get(photo_id, "")
         if not filename: continue
-        fid = drv.search_file_by_name(drive_folder_id, filename)
+        fid = file_map.get(filename)
         if not fid: continue
         results.append({
             "filename":     filename,
