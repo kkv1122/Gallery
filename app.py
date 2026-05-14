@@ -19,6 +19,7 @@ STATIC_FOLDER  = os.path.join(BASE_DIR, "static")
 DEFAULT_DATA   = "/data" if os.path.isdir("/data") else os.path.join(BASE_DIR, "data")
 DATA_DIR       = os.environ.get("DATA_DIR", DEFAULT_DATA)
 PKL_FOLDER     = os.path.join(DATA_DIR, "pkl_store")
+THUMB_CACHE    = os.path.join(DATA_DIR, "thumb_cache")
 EVENTS_FILE    = os.path.join(DATA_DIR, "events.json")
 ANALYTICS_FILE = os.path.join(DATA_DIR, "analytics.json")
 
@@ -28,7 +29,7 @@ EMBEDDING_DIM        = 512
 ADMIN_KEY            = os.environ.get("ADMIN_KEY", "").strip()
 BANNER_CACHE_TTL     = 600
 
-for _d in (STATIC_FOLDER, DATA_DIR, PKL_FOLDER):
+for _d in (STATIC_FOLDER, DATA_DIR, PKL_FOLDER, THUMB_CACHE):
     os.makedirs(_d, exist_ok=True)
 
 if not ADMIN_KEY:
@@ -571,8 +572,21 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
 async def stream_photo(drive_file_id: str, size: str = "full", event_id: str = "", filename: str = ""):
     try:
         drv = get_drive()
+        headers = {"Cache-Control": "public, max-age=31536000, immutable"}
+        if size == "thumb":
+            cache_path = os.path.join(THUMB_CACHE, f"{drive_file_id}.jpg")
+            if os.path.exists(cache_path):
+                track_event(event_id, "thumb_views")
+                return FileResponse(cache_path, media_type="image/jpeg", headers=headers)
         img_bytes, mime = drv.download_file(drive_file_id, size=size)
-        headers = {}
+        if size == "thumb":
+            tmp_path = os.path.join(THUMB_CACHE, f"{drive_file_id}.tmp")
+            cache_path = os.path.join(THUMB_CACHE, f"{drive_file_id}.jpg")
+            with open(tmp_path, "wb") as f:
+                f.write(img_bytes)
+            os.replace(tmp_path, cache_path)
+            track_event(event_id, "thumb_views")
+            return FileResponse(cache_path, media_type=mime, headers=headers)
         if size == "full":
             safe_name = filename or f"photo_{drive_file_id[:8]}.jpg"
             headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(safe_name)}"
