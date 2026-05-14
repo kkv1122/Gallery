@@ -6,7 +6,7 @@ from PIL import Image, ImageOps
 log = logging.getLogger("drive-helper")
 
 SCOPES     = ["https://www.googleapis.com/auth/drive.readonly"]
-THUMB_SIZE = (400, 400)
+THUMB_SIZE = (320, 320)
 
 
 class DriveHelper:
@@ -99,7 +99,7 @@ class DriveHelper:
             img = ImageOps.exif_transpose(Image.open(buf)).convert("RGB")
             img.thumbnail(THUMB_SIZE, Image.LANCZOS)
             out = io.BytesIO()
-            img.save(out, format="JPEG", quality=72, optimize=True)
+            img.save(out, format="JPEG", quality=68, optimize=True)
             return out.getvalue(), "image/jpeg"
 
         return buf.getvalue(), "image/jpeg"
