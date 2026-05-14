@@ -470,12 +470,13 @@ async def verify_pin(event_id: str, req: PinRequest):
     drive_folder_id = event.get("drive_folder_id", "")
     photos = []
     if cache and drive_folder_id:
-        drv  = get_drive()
+        drv = get_drive()
+        file_map = {f["name"]: f["id"] for f in drv.list_folder(drive_folder_id)}
         seen = set()
         for photo_id, filename in cache["filenames"].items():
             if filename in seen: continue
             seen.add(filename)
-            fid = drv.search_file_by_name(drive_folder_id, filename)
+            fid = file_map.get(filename)
             if fid:
                 photos.append({
                     "filename":     filename,
