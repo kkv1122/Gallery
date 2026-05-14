@@ -1562,19 +1562,33 @@ uz.addEventListener('drop',e=>{
   if(f){const dt=new DataTransfer();dt.items.add(f);document.getElementById('file-input').files=dt.files;handleFile(document.getElementById('file-input'));}
 });
 
+async function compressSearchImage(file, maxSide = 900, quality = 0.78) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  if (bitmap.close) bitmap.close();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+  if (!blob) return file;
+  return new File([blob], 'find-mine.jpg', {type:'image/jpeg'});
+}
+
 // SEARCH
 async function searchSelfie() {
   if(!capturedB64) return;
   stopCamera(); showFindStep('loading'); startMsgs();
   try {
     const res=await fetch(capturedB64); const blob=await res.blob();
-    await doSearch(new File([blob],'selfie.jpg',{type:'image/jpeg'}));
+    await doSearch(await compressSearchImage(new File([blob],'selfie.jpg',{type:'image/jpeg'})));
   } catch(err) { stopMsgs(); showFindStep('camera'); showErr('cam-err',err.message||'Search failed.'); }
 }
 async function searchUpload() {
   if(!uploadedFile) return;
   showFindStep('loading'); startMsgs();
-  try { await doSearch(uploadedFile); }
+  try { await doSearch(await compressSearchImage(uploadedFile)); }
   catch(err) { stopMsgs(); showFindStep('upload'); showErr('upload-err',err.message||'Search failed.'); }
 }
 async function doSearch(file) {
