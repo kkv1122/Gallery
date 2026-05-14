@@ -474,16 +474,17 @@ header{
 
 /* ── MASONRY ── */
 .masonry-wrap{padding:0 32px 80px;}
-.masonry{columns:2;column-gap:10px;}
-@media(min-width:600px){.masonry{columns:3;}}
-@media(min-width:900px){.masonry{columns:4;}}
-@media(min-width:1200px){.masonry{columns:5;}}
-.masonry-item{break-inside:avoid;margin-bottom:10px;position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);}
-.masonry-item img{width:100%;height:auto;display:block;object-fit:contain;transition:filter .3s;pointer-events:none;background:#111;}
+.masonry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+@media(min-width:600px){.masonry{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(min-width:900px){.masonry{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(min-width:1200px){.masonry{grid-template-columns:repeat(5,minmax(0,1fr));}}
+.masonry-item{aspect-ratio:1/1;position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);}
+.masonry-item img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .3s;pointer-events:none;background:#111;}
 .masonry-item:hover img{filter:brightness(.88);}
 .masonry-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,10,12,.6) 0%,transparent 50%);opacity:0;transition:opacity .3s;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:10px;}
 .masonry-item:hover .masonry-overlay{opacity:1;}
 .masonry-dl{display:inline-flex;align-items:center;gap:4px;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--white);font-family:var(--sans);font-weight:500;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px);padding:4px 9px;border-radius:2px;text-decoration:none;}
+.gallery-load-sentinel{grid-column:1/-1;height:1px;}
 .gallery-actions{display:none;align-items:center;justify-content:space-between;gap:12px;margin:0 32px 16px;padding:12px 14px;background:rgba(255,255,255,.56);border:1px solid var(--border);border-radius:3px;}
 .gallery-actions.show{display:flex;}
 .gallery-actions-left,.gallery-actions-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
@@ -892,6 +893,9 @@ let capturedB64    = null;
 let uploadedFile   = null;
 let loadingTimer   = null;
 let pinLoadingTimer = null;
+let renderedPhotoCount = 0;
+let galleryObserver = null;
+const GALLERY_BATCH_SIZE = 10;
 
 // Slideshow state
 let slidePhotos    = [];
@@ -1322,25 +1326,53 @@ function unlockGallery(photos) {
 function renderMasonry(photos) {
   const grid = document.getElementById('masonry-grid');
   grid.innerHTML = '';
-  photos.forEach((p, i) => {
+  renderedPhotoCount = 0;
+  if (galleryObserver) galleryObserver.disconnect();
+  appendGalleryBatch(photos);
+}
+
+function appendGalleryBatch(photos) {
+  const grid = document.getElementById('masonry-grid');
+  const start = renderedPhotoCount;
+  const batch = photos.slice(start, start + GALLERY_BATCH_SIZE);
+  batch.forEach((p, offset) => {
+    const i = start + offset;
     const item = document.createElement('div');
     item.className = 'masonry-item';
     const displaySrc = galleryPhotoUrl(p);
     const downloadUrl = originalDownloadUrl(p);
     const filename = escapeHtml(p.filename || 'photo.jpg');
+    const loading = i < GALLERY_BATCH_SIZE ? 'eager' : 'lazy';
+    const checked = selectedPhotos.has(i) ? 'checked' : '';
     item.innerHTML = `
-      <img src="${displaySrc}" alt="Photo ${i+1}" loading="lazy"
+      <img src="${displaySrc}" alt="Photo ${i+1}" loading="${loading}"
            oncontextmenu="return false" draggable="false"
            onerror="this.closest('.masonry-item').style.display='none'">
       <div class="masonry-overlay">
         <label class="photo-select" onclick="event.stopPropagation()">
-          <input type="checkbox" data-photo-index="${i}" onchange="togglePhotoSelection(${i}, this.checked)"> Select
+          <input type="checkbox" data-photo-index="${i}" ${checked} onchange="togglePhotoSelection(${i}, this.checked)"> Select
         </label>
         <a class="masonry-dl" href="${downloadUrl}" download="${filename}" onclick="event.stopPropagation()">Download</a>
       </div>`;
     item.addEventListener('click', () => openLb(i));
     grid.appendChild(item);
   });
+  renderedPhotoCount += batch.length;
+  setupGalleryObserver(photos);
+}
+
+function setupGalleryObserver(photos) {
+  const grid = document.getElementById('masonry-grid');
+  grid.querySelector('.gallery-load-sentinel')?.remove();
+  if (galleryObserver) galleryObserver.disconnect();
+  if (renderedPhotoCount >= photos.length) return;
+  const sentinel = document.createElement('div');
+  sentinel.className = 'gallery-load-sentinel';
+  grid.appendChild(sentinel);
+  galleryObserver = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) appendGalleryBatch(photos);
+  }, { rootMargin: '900px 0px' });
+  galleryObserver.observe(sentinel);
 }
 
 // ── LIGHTBOX ──────────────────────────────────────────────────
@@ -1354,7 +1386,7 @@ function toggleSelectAll() {
   if (selectedPhotos.size === allPhotos.length) selectedPhotos.clear();
   else allPhotos.forEach((_, i) => selectedPhotos.add(i));
   document.querySelectorAll('#masonry-grid input[type="checkbox"]').forEach((cb, i) => {
-    cb.checked = selectedPhotos.has(i);
+    cb.checked = selectedPhotos.has(Number(cb.dataset.photoIndex));
   });
   updateSelectionUI();
 }
