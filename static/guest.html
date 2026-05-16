@@ -581,12 +581,10 @@ header{
 .results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
 .results-num{font-family:var(--serif);font-size:2rem;font-weight:300;line-height:1;}
 .results-lbl{font-size:.63rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
-.results-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:8px;gap:10px;align-items:start;}
-@media(min-width:600px){.results-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
-@media(min-width:900px){.results-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
-@media(min-width:1200px){.results-grid{grid-template-columns:repeat(5,minmax(0,1fr));}}
-.result-item{grid-row-end:span 28;min-height:180px;position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);}
-.result-item img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .3s;pointer-events:none;background:#111;}
+.results-grid{display:flex;gap:10px;align-items:flex-start;}
+.results-col{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;}
+.result-item{position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);width:100%;}
+.result-item img{width:100%;height:auto;display:block;object-fit:cover;transition:filter .3s;pointer-events:none;background:#111;}
 .result-item:hover img{filter:brightness(.88);}
 .result-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,10,12,.6) 0%,transparent 50%);opacity:0;transition:opacity .3s;display:flex;align-items:flex-end;justify-content:flex-end;padding:10px;}
 .result-item:hover .result-overlay{opacity:1;}
@@ -749,7 +747,7 @@ img{-webkit-user-drag:none;}
   </div>
   <div class="footer-bottom">
     <div>© 2026 KV EvenTech. All rights reserved.</div>
-    <div>Made for unforgettable moments.</div>
+    <div>Made with &#10084; for unforgettable moments.</div>
     <div></div>
   </div>
 </footer>
@@ -1675,31 +1673,58 @@ async function doSearch(file) {
   currentResults=data.photos||[];
   renderResults(data);
 }
+function getResultColCount() {
+  const w = document.querySelector('.find-inner--wide')?.offsetWidth || window.innerWidth;
+  if (w >= 1200) return 5;
+  if (w >= 900) return 4;
+  if (w >= 600) return 3;
+  return 2;
+}
+
 function renderResults(data) {
   showFindStep('results');
-  const photos=data.photos||[];
-  document.getElementById('res-num').textContent=photos.length;
-  const grid=document.getElementById('results-grid');
-  const noMsg=document.getElementById('no-results');
-  if(!photos.length){grid.innerHTML='';noMsg.style.display='block';return;}
-  noMsg.style.display='none';
-  grid.innerHTML=photos.map((p,i)=>`
-    <div class="result-item" onclick="openResultLb(${i})">
-      <img src="${galleryPhotoUrl(p)}" loading="lazy" oncontextmenu="return false" draggable="false"
-           onload="setResultSpan(this)">
+  const photos = data.photos || [];
+  document.getElementById('res-num').textContent = photos.length;
+  const grid = document.getElementById('results-grid');
+  const noMsg = document.getElementById('no-results');
+  if (!photos.length) { grid.innerHTML = ''; noMsg.style.display = 'block'; return; }
+  noMsg.style.display = 'none';
+
+  const numCols = getResultColCount();
+  const cols = Array.from({length: numCols}, () => {
+    const col = document.createElement('div');
+    col.className = 'results-col';
+    return col;
+  });
+  const colHeights = new Array(numCols).fill(0);
+
+  photos.forEach((p, i) => {
+    const item = document.createElement('div');
+    item.className = 'result-item';
+    item.innerHTML = `
+      <img src="${galleryPhotoUrl(p)}" loading="lazy" oncontextmenu="return false" draggable="false">
       <div class="result-overlay">
         <a class="result-dl" href="${originalDownloadUrl(p)}" download="${escapeHtml(p.filename || 'photo.jpg')}" onclick="event.stopPropagation()">⬇ Save</a>
-      </div>
-    </div>`).join('');
-}
-function setResultSpan(img) {
-  const item = img.parentElement;
-  const gap = 10, rowH = 8;
-  const ratio = img.naturalHeight / (img.naturalWidth || 1);
-  const colW = item.offsetWidth || 160;
-  const h = Math.round(colW * ratio);
-  const span = Math.ceil((h + gap) / rowH);
-  item.style.gridRowEnd = 'span ' + Math.max(span, 14);
+      </div>`;
+    item.addEventListener('click', () => openResultLb(i));
+
+    // pick shortest column
+    const shortest = colHeights.indexOf(Math.min(...colHeights));
+    cols[shortest].appendChild(item);
+
+    // update estimated height using aspect ratio once image loads
+    const img = item.querySelector('img');
+    img.addEventListener('load', () => {
+      const ratio = img.naturalHeight / (img.naturalWidth || 1);
+      const colW = cols[shortest].offsetWidth || 200;
+      colHeights[shortest] += colW * ratio + 10;
+    }, {once: true});
+    // rough estimate before load (assume square)
+    colHeights[shortest] += 200;
+  });
+
+  grid.innerHTML = '';
+  cols.forEach(col => grid.appendChild(col));
 }
 function openResultLb(i) {
   const p=currentResults[i]; if(!p) return;
