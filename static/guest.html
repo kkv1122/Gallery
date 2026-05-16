@@ -747,12 +747,18 @@ img{-webkit-user-drag:none;}
   </div>
   <div class="footer-bottom">
     <div>© 2026 KV EvenTech. All rights reserved.</div>
-    <div>Made with &#10084; for unforgettable moments.</div>
+    <div>Made for unforgettable moments.</div>
     <div></div>
   </div>
 </footer>
 
 </div><!-- /main-content -->
+
+<!-- OFFLINE -->
+<div id="screen-offline" style="display:none" class="status-screen">
+  <div><div class="status-icon">🌙</div><div class="status-title">Coming Soon</div>
+  <div class="status-sub">This gallery is being prepared.<br>Check back shortly — your memories are on the way.</div></div>
+</div>
 
 <!-- EXPIRED -->
 <div id="screen-expired" style="display:none" class="status-screen">
@@ -956,6 +962,11 @@ async function init() {
     if (data.expired) {
       hideLdr();
       document.getElementById('screen-expired').style.display = 'flex';
+      return;
+    }
+    if (data.offline) {
+      hideLdr();
+      document.getElementById('screen-offline').style.display = 'flex';
       return;
     }
     eventData = data;
