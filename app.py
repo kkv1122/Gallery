@@ -20,8 +20,11 @@ DEFAULT_DATA   = "/data" if os.path.isdir("/data") else os.path.join(BASE_DIR, "
 DATA_DIR       = os.environ.get("DATA_DIR", DEFAULT_DATA)
 PKL_FOLDER     = os.path.join(DATA_DIR, "pkl_store")
 THUMB_CACHE    = os.path.join(DATA_DIR, "thumb_cache")
+DRIVE_CACHE    = os.path.join(DATA_DIR, "drive_cache")
 EVENTS_FILE    = os.path.join(DATA_DIR, "events.json")
 ANALYTICS_FILE = os.path.join(DATA_DIR, "analytics.json")
+
+DRIVE_CACHE_TTL = 300   # 5 min — Drive folder listing cache
 
 SIMILARITY_THRESHOLD = 0.45
 MAX_UPLOAD_BYTES     = 10 * 1024 * 1024
@@ -29,7 +32,7 @@ EMBEDDING_DIM        = 512
 ADMIN_KEY            = os.environ.get("ADMIN_KEY", "").strip()
 BANNER_CACHE_TTL     = 600
 
-for _d in (STATIC_FOLDER, DATA_DIR, PKL_FOLDER, THUMB_CACHE):
+for _d in (STATIC_FOLDER, DATA_DIR, PKL_FOLDER, THUMB_CACHE, DRIVE_CACHE):
     os.makedirs(_d, exist_ok=True)
 
 if not ADMIN_KEY:
@@ -164,8 +167,64 @@ def analytics_for(event_id: str) -> dict:
     }
 
 # ---------------------------------------------------------------------------
-# PKL CACHE
+# DRIVE FOLDER LISTING CACHE  (persistent on /data + in-memory TTL)
 # ---------------------------------------------------------------------------
+_drive_list_cache: dict[str, dict] = {}   # event_id -> {files, cached_at}
+_drive_list_lock  = threading.Lock()
+
+def _drive_cache_path(event_id: str) -> str:
+    return os.path.join(DRIVE_CACHE, f"folder_{event_id}.json")
+
+def get_drive_file_map(event_id: str, folder_id: str) -> dict[str, str]:
+    """Return filename->file_id map. Memory cache → disk cache → Drive API."""
+    now = time.time()
+    with _drive_list_lock:
+        mem = _drive_list_cache.get(event_id)
+        if mem and now - mem["cached_at"] < DRIVE_CACHE_TTL:
+            return mem["file_map"]
+
+    # Try disk cache
+    disk_path = _drive_cache_path(event_id)
+    if os.path.exists(disk_path):
+        try:
+            with open(disk_path) as f:
+                disk = json.load(f)
+            if now - disk.get("cached_at", 0) < DRIVE_CACHE_TTL:
+                file_map = disk["file_map"]
+                with _drive_list_lock:
+                    _drive_list_cache[event_id] = {"file_map": file_map, "cached_at": disk["cached_at"]}
+                return file_map
+        except Exception:
+            pass
+
+    # Hit Drive API
+    drv = get_drive()
+    files = drv.list_folder(folder_id)
+    file_map = {f["name"]: f["id"] for f in files}
+    cached_at = time.time()
+
+    # Persist to disk
+    try:
+        with open(disk_path, "w") as f:
+            json.dump({"file_map": file_map, "cached_at": cached_at}, f)
+    except Exception as e:
+        log.warning("Drive cache write error: %s", e)
+
+    with _drive_list_lock:
+        _drive_list_cache[event_id] = {"file_map": file_map, "cached_at": cached_at}
+
+    log.info("Drive folder listed [event %s]: %d files", event_id, len(file_map))
+    return file_map
+
+def invalidate_drive_cache(event_id: str):
+    with _drive_list_lock:
+        _drive_list_cache.pop(event_id, None)
+    disk_path = _drive_cache_path(event_id)
+    if os.path.exists(disk_path):
+        try: os.remove(disk_path)
+        except Exception: pass
+
+
 _pkl_cache  = {}
 _cache_lock = threading.Lock()
 
@@ -203,7 +262,34 @@ def get_event_cache(event_id: str):
     with _cache_lock: return _pkl_cache.get(str(event_id))
 
 def preload_all_pkls():
-    for eid in load_events(): load_pkl_for_event(str(eid))
+    """On startup: load all PKLs into memory, warm Drive cache, pre-build banners."""
+    events = load_events()
+    if not events:
+        log.info("Preload: no events found.")
+        return
+    log.info("⏳ Preloading %d events from persistent storage …", len(events))
+    for eid, info in events.items():
+        eid = str(eid)
+        # 1. Load PKL into memory
+        load_pkl_for_event(eid)
+        # 2. Warm Drive folder listing from disk cache (no API hit needed if fresh)
+        folder_id = info.get("drive_folder_id", "")
+        if folder_id:
+            disk_path = _drive_cache_path(eid)
+            if os.path.exists(disk_path):
+                try:
+                    with open(disk_path) as f:
+                        disk = json.load(f)
+                    if time.time() - disk.get("cached_at", 0) < DRIVE_CACHE_TTL:
+                        with _drive_list_lock:
+                            _drive_list_cache[eid] = {"file_map": disk["file_map"], "cached_at": disk["cached_at"]}
+                        log.info("Drive cache warmed from disk [event %s]: %d files", eid, len(disk["file_map"]))
+                except Exception as e:
+                    log.warning("Drive cache warm error [event %s]: %s", eid, e)
+        # 3. Pre-build banner if not cached
+        if folder_id and eid not in _banner_cache:
+            threading.Thread(target=_build_banner_bg, args=(eid, info), daemon=True).start()
+    log.info("✅ Preload complete.")
 
 # ---------------------------------------------------------------------------
 # BANNER CACHE
@@ -417,6 +503,9 @@ async def get_event_info(event_id: str):
     expiry = event.get("expiry", 0)
     if expiry and time.time() > expiry:
         return JSONResponse({"expired": True, "name": event.get("name", "")})
+    # is_live defaults to True for backward compat with existing events
+    if not event.get("is_live", True):
+        return JSONResponse({"offline": True, "name": event.get("name", "")})
     cache = get_event_cache(event_id)
     if not cache:
         threading.Thread(target=load_pkl_for_event, args=(event_id,), daemon=True).start()
@@ -426,6 +515,7 @@ async def get_event_info(event_id: str):
         "name":        event.get("name", ""),
         "event_date":  event.get("event_date", ""),
         "expired":     False,
+        "is_live":     event.get("is_live", True),
         "has_pin":     bool(event.get("pin", "")),
         "photo_count": len(set(cache["filenames"].values())) if cache else 0,
     }
@@ -544,7 +634,7 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
 
     sorted_matches = sorted(best.items(), key=lambda x: x[1], reverse=True)
     drv = get_drive()
-    file_map = {f["name"]: f["id"] for f in drv.list_folder(drive_folder_id)}
+    file_map = get_drive_file_map(event_id, drive_folder_id)
     results = []
     for photo_id, score in sorted_matches:
         filename = filenames.get(photo_id, "")
@@ -708,6 +798,7 @@ async def admin_list_events(request: Request):
             "event_date":       info.get("event_date", ""),
             "expiry":           info.get("expiry", 0),
             "expired":          expired,
+            "is_live":          info.get("is_live", True),
             "uploaded_at":      info.get("uploaded_at", 0),
             "drive_folder_id":  info.get("drive_folder_id", ""),
             "pin":              info.get("pin", ""),
@@ -890,6 +981,23 @@ async def set_expiry(event_id: str, req: SetExpiryRequest, request: Request):
     events[event_id]["expiry"] = expiry_ts
     save_events(events)
     return {"event_id": event_id, "expiry": expiry_ts, "message": "Expiry updated."}
+
+# ---------------------------------------------------------------------------
+# ADMIN — TOGGLE LIVE
+# ---------------------------------------------------------------------------
+class SetLiveRequest(BaseModel):
+    is_live: bool
+
+@app.post("/api/admin/events/{event_id}/live")
+async def set_live(event_id: str, req: SetLiveRequest, request: Request):
+    require_admin(request)
+    events = load_events()
+    if event_id not in events: raise HTTPException(status_code=404, detail="Event not found.")
+    events[event_id]["is_live"] = req.is_live
+    save_events(events)
+    state = "live" if req.is_live else "offline"
+    log.info("Event %s set to %s", event_id, state)
+    return {"event_id": event_id, "is_live": req.is_live, "message": f"Event is now {state}."}
 
 # ---------------------------------------------------------------------------
 # HEALTH
