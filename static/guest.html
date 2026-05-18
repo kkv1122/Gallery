@@ -1439,6 +1439,8 @@ function appendGalleryBatch(photos) {
   });
   renderedPhotoCount += batch.length;
   preloadUpcomingPhotos(photos, renderedPhotoCount, GALLERY_BATCH_SIZE);
+  // Preload display-quality for current batch in parallel (staggered so thumbs load first)
+  preloadDisplayQuality(photos, start, batch.length);
   setupGalleryObserver(photos);
 }
 
@@ -1449,6 +1451,23 @@ function preloadUpcomingPhotos(photos, start, count) {
     const img = new Image();
     img.decoding = 'async';
     img.src = src;
+  });
+}
+
+// Preload display-quality images in background so lightbox opens sharp instantly
+const _lbPreloadCache = new Set();
+function preloadDisplayQuality(photos, start, count) {
+  let delay = 600;
+  photos.slice(start, start + count).forEach(photo => {
+    const src = displayPhotoUrl(photo);
+    if (!src || _lbPreloadCache.has(src)) return;
+    _lbPreloadCache.add(src);
+    setTimeout(() => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    }, delay);
+    delay += 150; // stagger so thumbs get network priority first
   });
 }
 
@@ -1605,15 +1624,25 @@ function openLb(i) {
   document.getElementById('lb-dl').download = p.filename || 'photo.jpg';
   document.getElementById('lb-count').textContent = photos.length ? (i + 1) + ' / ' + photos.length : '';
   document.getElementById('lightbox').classList.add('open');
-  // Show thumb instantly (already cached from grid), then silently upgrade to display quality
-  lbImg.src = thumbSrc;
-  if (displaySrc && displaySrc !== thumbSrc) {
+  // If display URL is already browser-cached, show it immediately (no blur)
+  // Otherwise show thumb instantly and upgrade in background
+  lbImg.classList.remove('lb-loading');
+  if (!displaySrc || displaySrc === thumbSrc) {
+    lbImg.src = thumbSrc;
+  } else if (_lbPreloadCache.has(displaySrc)) {
+    // Already preloaded — check if browser has it cached
+    const probe = new Image();
+    probe.onload = () => { lbImg.src = displaySrc; };
+    probe.src = displaySrc;
+    // Show thumb while probe confirms (usually instant if cached)
+    lbImg.src = thumbSrc;
+  } else {
+    // Not preloaded yet — show thumb with blur, load display in background
+    lbImg.src = thumbSrc;
     lbImg.classList.add('lb-loading');
     const hi = new Image();
     hi.onload = () => { lbImg.src = displaySrc; lbImg.classList.remove('lb-loading'); };
     hi.src = displaySrc;
-  } else {
-    lbImg.classList.remove('lb-loading');
   }
 }
 function closeLb(e) {
@@ -1837,6 +1866,8 @@ function renderResults(data) {
 
   grid.innerHTML = '';
   cols.forEach(col => grid.appendChild(col));
+  // Preload display-quality for all find-mine results in background
+  preloadDisplayQuality(photos, 0, photos.length);
 }
 function openResultLb(i) {
   const p=currentResults[i]; if(!p) return;
@@ -1847,15 +1878,22 @@ function openResultLb(i) {
   document.getElementById('lb-dl').href=originalDownloadUrl(p);
   document.getElementById('lb-dl').download=p.filename||'photo.jpg';
   document.getElementById('lightbox').classList.add('open');
-  // Show thumb instantly (cached from results grid), then silently upgrade to display quality
-  lbImg.src = thumbSrc;
-  if (displaySrc && displaySrc !== thumbSrc) {
+  // If display URL already preloaded/cached — show immediately, no blur
+  // Otherwise show thumb and upgrade in background
+  lbImg.classList.remove('lb-loading');
+  if (!displaySrc || displaySrc === thumbSrc) {
+    lbImg.src = thumbSrc;
+  } else if (_lbPreloadCache.has(displaySrc)) {
+    lbImg.src = thumbSrc;
+    const probe = new Image();
+    probe.onload = () => { lbImg.src = displaySrc; };
+    probe.src = displaySrc;
+  } else {
+    lbImg.src = thumbSrc;
     lbImg.classList.add('lb-loading');
     const hi = new Image();
     hi.onload = () => { lbImg.src = displaySrc; lbImg.classList.remove('lb-loading'); };
     hi.src = displaySrc;
-  } else {
-    lbImg.classList.remove('lb-loading');
   }
 }
 
