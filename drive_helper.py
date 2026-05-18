@@ -5,8 +5,10 @@ from PIL import Image, ImageOps
 
 log = logging.getLogger("drive-helper")
 
-SCOPES     = ["https://www.googleapis.com/auth/drive.readonly"]
-THUMB_SIZE = (320, 320)
+SCOPES       = ["https://www.googleapis.com/auth/drive.readonly"]
+THUMB_SIZE   = (320, 320)
+MEDIUM_SIZE  = (1200, 1200)   # lightbox quality — sharp but fast (~200-400 KB)
+MEDIUM_QUALITY = 82
 
 
 class DriveHelper:
@@ -95,11 +97,17 @@ class DriveHelper:
             _, done = dl.next_chunk()
         buf.seek(0)
 
-        if size == "thumb":
-            img = ImageOps.exif_transpose(Image.open(buf)).convert("RGB")
-            img.thumbnail(THUMB_SIZE, Image.LANCZOS)
+        if size in ("thumb", "medium"):
+            raw = buf.read()
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+            if size == "thumb":
+                img.thumbnail(THUMB_SIZE, Image.LANCZOS)
+                q = 68
+            else:  # medium
+                img.thumbnail(MEDIUM_SIZE, Image.LANCZOS)
+                q = MEDIUM_QUALITY
             out = io.BytesIO()
-            img.save(out, format="JPEG", quality=68, optimize=True)
+            img.save(out, format="JPEG", quality=q, optimize=True)
             return out.getvalue(), "image/jpeg"
 
         return buf.getvalue(), "image/jpeg"
