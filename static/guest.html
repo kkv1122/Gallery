@@ -427,7 +427,12 @@ header{
 
 @media(max-width:760px){
   header{padding:0 14px;height:58px;grid-template-columns:auto 1fr auto;}
-  .gallery-actions{top:58px;margin:0 14px 14px;}
+  .gallery-actions{position:fixed;left:12px;right:12px;bottom:12px;top:auto;margin:0;z-index:220;border-color:rgba(184,150,90,.24);box-shadow:0 18px 50px rgba(10,10,12,.18);}
+  .gallery-actions:not(.has-selection){display:none;}
+  .gallery-actions.show.has-selection{display:flex;}
+  .gallery-actions-left{display:block;}
+  .gallery-actions-right{margin-left:auto;}
+  .gallery-actions .batch-btn:not(.batch-btn-fill),.gallery-hint{display:none;}
   .brand{font-size:1.1rem;text-align:left;}
   .brand-sub{font-size:.43rem;letter-spacing:.18em;}
   .header-right{gap:6px;}
@@ -480,14 +485,20 @@ header{
 @media(min-width:600px){.masonry{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(min-width:900px){.masonry{grid-template-columns:repeat(4,minmax(0,1fr));}}
 @media(min-width:1200px){.masonry{grid-template-columns:repeat(5,minmax(0,1fr));}}
-.masonry-item{grid-row-end:span 28;min-height:180px;position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);}
-.masonry-item img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .3s;pointer-events:none;background:#111;}
-.masonry-item:hover img{filter:brightness(.88);}
+.masonry-item{grid-row-end:span 28;min-height:180px;position:relative;border-radius:2px;overflow:hidden;cursor:pointer;background:var(--cream);box-shadow:0 1px 0 rgba(10,10,12,.04);transition:transform .22s ease,box-shadow .22s ease;}
+.masonry-item::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,rgba(255,255,255,.02),rgba(255,255,255,.46),rgba(255,255,255,.02));transform:translateX(-120%);animation:tileShimmer 1.35s ease-in-out infinite;z-index:1;}
+.masonry-item.loaded::before{display:none;}
+.masonry-item.selected{box-shadow:0 0 0 2px var(--gold),0 14px 34px rgba(10,10,12,.18);}
+.masonry-item img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .35s ease,opacity .35s ease,transform .35s ease;pointer-events:none;background:#111;opacity:0;filter:blur(10px) saturate(.86);}
+.masonry-item.loaded img{opacity:1;filter:none;}
+.masonry-item:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(10,10,12,.14);}
+.masonry-item:hover img{filter:brightness(.88);transform:scale(1.015);}
+@keyframes tileShimmer{to{transform:translateX(120%)}}
 .masonry-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,10,12,.6) 0%,transparent 50%);opacity:0;transition:opacity .3s;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:10px;}
-.masonry-item:hover .masonry-overlay{opacity:1;}
+.masonry-item:hover .masonry-overlay,.masonry-item.selected .masonry-overlay{opacity:1;}
 .masonry-dl{display:inline-flex;align-items:center;gap:4px;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--white);font-family:var(--sans);font-weight:500;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px);padding:4px 9px;border-radius:2px;text-decoration:none;}
 .gallery-load-sentinel{grid-column:1/-1;height:1px;}
-.gallery-actions{display:none;align-items:center;justify-content:space-between;gap:12px;margin:0 32px 16px;padding:12px 14px;background:rgba(245,242,238,.92);border:1px solid var(--border);border-radius:3px;position:sticky;top:60px;z-index:100;backdrop-filter:blur(12px);}
+.gallery-actions{display:none;align-items:center;justify-content:space-between;gap:12px;margin:0 32px 16px;padding:12px 14px;background:rgba(245,242,238,.92);border:1px solid var(--border);border-radius:3px;position:sticky;top:60px;z-index:100;backdrop-filter:blur(12px);box-shadow:0 10px 30px rgba(10,10,12,.06);}
 .gallery-actions.show{display:flex;}
 .gallery-actions-left,.gallery-actions-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .select-count{font-size:.72rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
@@ -498,6 +509,7 @@ header{
 .batch-btn:disabled{opacity:.42;cursor:not-allowed;}
 .photo-select{display:inline-flex;align-items:center;gap:6px;color:var(--white);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;background:rgba(10,10,12,.58);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px);padding:4px 8px;border-radius:2px;cursor:pointer;}
 .photo-select input{accent-color:var(--gold);width:14px;height:14px;}
+.gallery-hint{font-size:.68rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
 .progressive-img{transition:opacity .35s ease,filter .35s ease;}
 .progressive-img[data-upgraded="false"]{filter:blur(1px) saturate(.88);opacity:.92;}
 .progressive-img[data-upgraded="true"]{filter:none;opacity:1;}
@@ -505,10 +517,12 @@ header{
 /* ── LIGHTBOX ── */
 .lightbox{display:none;position:fixed;inset:0;z-index:500;background:rgba(10,10,12,.96);align-items:center;justify-content:center;padding:20px;flex-direction:column;gap:14px;}
 .lightbox.open{display:flex;}
-.lb-img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:2px;pointer-events:none;}
+.lb-img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:2px;pointer-events:none;animation:lbIn .24s ease;}
+@keyframes lbIn{from{opacity:.35;transform:scale(.985)}to{opacity:1;transform:none}}
 .lb-close{position:absolute;top:18px;right:22px;background:none;border:none;cursor:pointer;color:rgba(255,255,255,.6);font-size:1.5rem;transition:color .2s;line-height:1;}
 .lb-close:hover{color:var(--white);}
-.lb-actions{display:flex;gap:10px;}
+.lb-actions{display:flex;gap:10px;align-items:center;}
+.lb-count{color:rgba(255,255,255,.66);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;}
 .lb-dl-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 24px;border-radius:2px;background:var(--gold);color:var(--white);font-family:var(--sans);font-size:.75rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;transition:background .2s;}
 .lb-dl-btn:hover{background:var(--gold2);}
 .lb-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.1);border:none;cursor:pointer;color:var(--white);font-size:1.4rem;padding:12px 16px;backdrop-filter:blur(4px);transition:background .2s;}
@@ -578,6 +592,11 @@ header{
 .loader-ring{width:44px;height:44px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px;}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loader-text{font-size:.8rem;color:var(--muted);}
+.find-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px;}
+.find-step{height:3px;background:rgba(10,10,12,.1);border-radius:999px;overflow:hidden;}
+.find-step::after{content:"";display:block;height:100%;width:0;background:var(--gold);transition:width .35s ease;}
+.find-step.active::after{width:100%;}
+.results-header{position:sticky;top:0;z-index:2;background:rgba(245,242,238,.92);backdrop-filter:blur(12px);padding:8px 0 14px;}
 .results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
 .results-num{font-family:var(--serif);font-size:2rem;font-weight:300;line-height:1;}
 .results-lbl{font-size:.63rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
@@ -697,6 +716,7 @@ img{-webkit-user-drag:none;}
     <button class="batch-btn" id="select-all-btn" onclick="toggleSelectAll()">Select All</button>
     <button class="batch-btn" onclick="clearSelection()">Clear</button>
     <span class="select-count" id="select-count">0 selected</span>
+    <span class="gallery-hint" id="gallery-hint">Tap photos to preview. Select to save together.</span>
   </div>
   <div class="gallery-actions-right">
     <button class="batch-btn batch-btn-fill" id="download-selected-btn" onclick="downloadSelected()" disabled>Download Selected</button>
@@ -802,7 +822,7 @@ img{-webkit-user-drag:none;}
   <button class="lb-close" onclick="closeLb()">✕</button>
   <button class="lb-nav lb-prev" onclick="lbNav(-1,event)">‹</button>
   <img class="lb-img" id="lb-img" src="" alt="" oncontextmenu="return false" draggable="false"/>
-  <div class="lb-actions"><a class="lb-dl-btn" id="lb-dl" href="#" download>⬇ Download</a></div>
+  <div class="lb-actions"><span class="lb-count" id="lb-count"></span><a class="lb-dl-btn" id="lb-dl" href="#" download>⬇ Download</a></div>
   <button class="lb-nav lb-next" onclick="lbNav(1,event)">›</button>
 </div>
 
@@ -868,6 +888,11 @@ img{-webkit-user-drag:none;}
     <div class="find-loading" id="find-loading">
       <div class="loader-ring"></div>
       <div class="loader-text" id="loader-msg">Scanning your face…</div>
+      <div class="find-steps" aria-hidden="true">
+        <div class="find-step" id="find-step-0"></div>
+        <div class="find-step" id="find-step-1"></div>
+        <div class="find-step" id="find-step-2"></div>
+      </div>
     </div>
 
     <div id="find-results" style="display:none">
@@ -931,6 +956,8 @@ let pinLoadingTimer = null;
 let renderedPhotoCount = 0;
 let galleryObserver = null;
 let masonryResizeTimer = null;
+let lbTouchX = null;
+let findStepIndex = 0;
 const GALLERY_BATCH_SIZE = 10;
 
 // Slideshow state
@@ -1385,6 +1412,7 @@ function appendGalleryBatch(photos) {
     const filename = escapeHtml(p.filename || 'photo.jpg');
     const loading = i < GALLERY_BATCH_SIZE ? 'eager' : 'lazy';
     const checked = selectedPhotos.has(i) ? 'checked' : '';
+    if (checked) item.classList.add('selected');
     item.innerHTML = `
       <img src="${displaySrc}" alt="Photo ${i+1}" loading="${loading}"
            oncontextmenu="return false" draggable="false"
@@ -1398,11 +1426,29 @@ function appendGalleryBatch(photos) {
     item.addEventListener('click', () => openLb(i));
     grid.appendChild(item);
     const img = item.querySelector('img');
-    if (img.complete && img.naturalWidth) sizeMasonryItem(item, img);
-    else img.addEventListener('load', () => sizeMasonryItem(item, img), {once:true});
+    if (img.complete && img.naturalWidth) {
+      item.classList.add('loaded');
+      sizeMasonryItem(item, img);
+    } else {
+      img.addEventListener('load', () => {
+        item.classList.add('loaded');
+        sizeMasonryItem(item, img);
+      }, {once:true});
+    }
   });
   renderedPhotoCount += batch.length;
+  preloadUpcomingPhotos(photos, renderedPhotoCount, GALLERY_BATCH_SIZE);
   setupGalleryObserver(photos);
+}
+
+function preloadUpcomingPhotos(photos, start, count) {
+  photos.slice(start, start + count).forEach(photo => {
+    const src = galleryPhotoUrl(photo);
+    if (!src) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+  });
 }
 
 function sizeMasonryItem(item, img) {
@@ -1447,6 +1493,9 @@ function setupGalleryObserver(photos) {
 function togglePhotoSelection(index, checked) {
   if (checked) selectedPhotos.add(index);
   else selectedPhotos.delete(index);
+  const cb = document.querySelector(`#masonry-grid input[data-photo-index="${index}"]`);
+  const item = cb && cb.closest('.masonry-item');
+  if (item) item.classList.toggle('selected', checked);
   updateSelectionUI();
 }
 
@@ -1454,23 +1503,30 @@ function toggleSelectAll() {
   if (selectedPhotos.size === allPhotos.length) selectedPhotos.clear();
   else allPhotos.forEach((_, i) => selectedPhotos.add(i));
   document.querySelectorAll('#masonry-grid input[type="checkbox"]').forEach((cb, i) => {
-    cb.checked = selectedPhotos.has(Number(cb.dataset.photoIndex));
+    const selected = selectedPhotos.has(Number(cb.dataset.photoIndex));
+    cb.checked = selected;
+    cb.closest('.masonry-item')?.classList.toggle('selected', selected);
   });
   updateSelectionUI();
 }
 
 function clearSelection() {
   selectedPhotos.clear();
-  document.querySelectorAll('#masonry-grid input[type="checkbox"]').forEach(cb => cb.checked = false);
+  document.querySelectorAll('#masonry-grid input[type="checkbox"]').forEach(cb => {
+    cb.checked = false;
+    cb.closest('.masonry-item')?.classList.remove('selected');
+  });
   updateSelectionUI();
 }
 
 function updateSelectionUI() {
   const count = selectedPhotos.size;
   const total = allPhotos.length;
+  const actions = document.getElementById('gallery-actions');
   document.getElementById('select-count').textContent = count + ' selected';
   document.getElementById('download-selected-btn').disabled = count === 0;
   document.getElementById('select-all-btn').textContent = count === total && total ? 'Unselect All' : 'Select All';
+  if (actions) actions.classList.toggle('has-selection', count > 0);
 }
 
 // ── ZIP DOWNLOAD ──────────────────────────────────────────────
@@ -1544,6 +1600,7 @@ function openLb(i) {
   document.getElementById('lb-img').src = displayPhotoUrl(p);
   document.getElementById('lb-dl').href = originalDownloadUrl(p);
   document.getElementById('lb-dl').download = p.filename || 'photo.jpg';
+  document.getElementById('lb-count').textContent = photos.length ? (i + 1) + ' / ' + photos.length : '';
   document.getElementById('lightbox').classList.add('open');
 }
 function closeLb(e) {
@@ -1779,14 +1836,25 @@ function openResultLb(i) {
 function startMsgs(){
   const messages = MSGS.concat(EXTRA_MSGS);
   let i=0;
+  findStepIndex = 0;
   stopMsgs();
+  updateFindSteps(0);
   document.getElementById('loader-msg').textContent=messages[0];
   loadingTimer=setInterval(()=>{
     i=(i+1)%messages.length;
+    findStepIndex = Math.min(2, findStepIndex + 1);
+    updateFindSteps(findStepIndex);
     document.getElementById('loader-msg').textContent=messages[i];
   },2000);
 }
 function stopMsgs(){if(loadingTimer){clearInterval(loadingTimer);loadingTimer=null;}}
+
+function updateFindSteps(activeIndex) {
+  [0,1,2].forEach(i => {
+    const el = document.getElementById('find-step-' + i);
+    if (el) el.classList.toggle('active', i <= activeIndex);
+  });
+}
 
 // UTILS
 function showErr(id,msg){const el=document.getElementById(id);if(el){el.textContent=msg;el.classList.add('show');}}
@@ -1798,6 +1866,14 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'&&document.getElementById('lightbox').classList.contains('open'))lbNav(1);
 });
 document.getElementById('modal-pin').addEventListener('click',e=>{if(e.target===document.getElementById('modal-pin'))closeModal();});
+const lightboxEl = document.getElementById('lightbox');
+lightboxEl.addEventListener('touchstart', e => { lbTouchX = e.changedTouches[0].clientX; }, {passive:true});
+lightboxEl.addEventListener('touchend', e => {
+  if (lbTouchX === null || !lightboxEl.classList.contains('open')) return;
+  const dx = e.changedTouches[0].clientX - lbTouchX;
+  lbTouchX = null;
+  if (Math.abs(dx) > 42) lbNav(dx > 0 ? -1 : 1, e);
+}, {passive:true});
 
 init();
 </script>
