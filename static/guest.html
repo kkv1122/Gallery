@@ -517,7 +517,8 @@ header{
 /* ── LIGHTBOX ── */
 .lightbox{display:none;position:fixed;inset:0;z-index:500;background:rgba(10,10,12,.96);align-items:center;justify-content:center;padding:20px;flex-direction:column;gap:14px;}
 .lightbox.open{display:flex;}
-.lb-img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:2px;pointer-events:none;animation:lbIn .24s ease;}
+.lb-img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:2px;pointer-events:none;animation:lbIn .24s ease;transition:filter .35s ease;}
+.lb-img.lb-loading{filter:blur(8px) saturate(.75);}
 @keyframes lbIn{from{opacity:.35;transform:scale(.985)}to{opacity:1;transform:none}}
 .lb-close{position:absolute;top:18px;right:22px;background:none;border:none;cursor:pointer;color:rgba(255,255,255,.6);font-size:1.5rem;transition:color .2s;line-height:1;}
 .lb-close:hover{color:var(--white);}
@@ -1597,16 +1598,30 @@ function downloadAllResults() {
 function openLb(i) {
   const photos = galleryUnlocked ? allPhotos : currentResults;
   lbIndex = i; const p = photos[i]; if (!p) return;
-  document.getElementById('lb-img').src = displayPhotoUrl(p);
+  const thumbSrc = galleryPhotoUrl(p);
+  const displaySrc = displayPhotoUrl(p);
+  const lbImg = document.getElementById('lb-img');
   document.getElementById('lb-dl').href = originalDownloadUrl(p);
   document.getElementById('lb-dl').download = p.filename || 'photo.jpg';
   document.getElementById('lb-count').textContent = photos.length ? (i + 1) + ' / ' + photos.length : '';
   document.getElementById('lightbox').classList.add('open');
+  // Show thumb instantly (already cached from grid), then silently upgrade to display quality
+  lbImg.src = thumbSrc;
+  if (displaySrc && displaySrc !== thumbSrc) {
+    lbImg.classList.add('lb-loading');
+    const hi = new Image();
+    hi.onload = () => { lbImg.src = displaySrc; lbImg.classList.remove('lb-loading'); };
+    hi.src = displaySrc;
+  } else {
+    lbImg.classList.remove('lb-loading');
+  }
 }
 function closeLb(e) {
   if (!e || e.target===document.getElementById('lightbox') || e.target.classList.contains('lb-close')) {
     document.getElementById('lightbox').classList.remove('open');
-    document.getElementById('lb-img').src = '';
+    const lbImg = document.getElementById('lb-img');
+    lbImg.src = '';
+    lbImg.classList.remove('lb-loading');
   }
 }
 function lbNav(dir, e) {
@@ -1826,10 +1841,22 @@ function renderResults(data) {
 function openResultLb(i) {
   const p=currentResults[i]; if(!p) return;
   lbIndex=i;
-  document.getElementById('lb-img').src=displayPhotoUrl(p);
+  const thumbSrc = galleryPhotoUrl(p);
+  const displaySrc = displayPhotoUrl(p);
+  const lbImg = document.getElementById('lb-img');
   document.getElementById('lb-dl').href=originalDownloadUrl(p);
   document.getElementById('lb-dl').download=p.filename||'photo.jpg';
   document.getElementById('lightbox').classList.add('open');
+  // Show thumb instantly (cached from results grid), then silently upgrade to display quality
+  lbImg.src = thumbSrc;
+  if (displaySrc && displaySrc !== thumbSrc) {
+    lbImg.classList.add('lb-loading');
+    const hi = new Image();
+    hi.onload = () => { lbImg.src = displaySrc; lbImg.classList.remove('lb-loading'); };
+    hi.src = displaySrc;
+  } else {
+    lbImg.classList.remove('lb-loading');
+  }
 }
 
 // LOADING MSGS
