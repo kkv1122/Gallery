@@ -343,7 +343,7 @@ def _build_banner_bg(event_id: str, event: dict):
                 slideshow.append({
                     "filename":  fn,
                     "thumb_url": f"/api/photo/{fid}?size=thumb&event_id={event_id}",
-                    "display_url": f"/api/photo/{fid}?size=original&event_id={event_id}",
+                    "display_url": f"/api/photo/{fid}?size=medium&event_id={event_id}",
                 })
                 log.info("Slideshow: added %s", fn)
             else:
@@ -355,7 +355,7 @@ def _build_banner_bg(event_id: str, event: dict):
                 slideshow.append({
                     "filename":  f["name"],
                     "thumb_url": f"/api/photo/{f['id']}?size=thumb&event_id={event_id}",
-                    "display_url": f"/api/photo/{f['id']}?size=original&event_id={event_id}",
+                    "display_url": f"/api/photo/{f['id']}?size=medium&event_id={event_id}",
                 })
 
         # Random side photos — shuffle and pick 24
@@ -572,7 +572,7 @@ async def verify_pin(event_id: str, req: PinRequest):
                 photos.append({
                     "filename":     filename,
                     "thumbnail":    f"/api/photo/{fid}?size=thumb&event_id={event_id}",
-                    "display_url":  f"/api/photo/{fid}?size=original&event_id={event_id}",
+                    "display_url":  f"/api/photo/{fid}?size=medium&event_id={event_id}",
                     "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}&filename={quote(filename)}",
                 })
     return {"valid": True, "photos": photos}
@@ -644,7 +644,7 @@ async def search_photos(event_id: str, request: Request, file: UploadFile = File
         results.append({
             "filename":     filename,
             "thumbnail":    f"/api/photo/{fid}?size=thumb&event_id={event_id}",
-            "display_url":  f"/api/photo/{fid}?size=original&event_id={event_id}",
+            "display_url":  f"/api/photo/{fid}?size=medium&event_id={event_id}",
             "download_url": f"/api/photo/{fid}?size=full&event_id={event_id}&filename={quote(filename)}",
             "score":        round(float(score), 4),
         })
@@ -664,26 +664,29 @@ async def stream_photo(drive_file_id: str, size: str = "full", event_id: str = "
     try:
         drv = get_drive()
         headers = {"Cache-Control": "public, max-age=31536000, immutable"}
-        if size == "thumb":
-            cache_path = os.path.join(THUMB_CACHE, f"{drive_file_id}.jpg")
+
+        # thumb + medium both use disk cache — Drive is only hit once per file per size
+        if size in ("thumb", "medium"):
+            suffix   = "med" if size == "medium" else "thumb"
+            cache_path = os.path.join(THUMB_CACHE, f"{drive_file_id}_{suffix}.jpg")
             if os.path.exists(cache_path):
                 track_event(event_id, "thumb_views")
                 return FileResponse(cache_path, media_type="image/jpeg", headers=headers)
-        img_bytes, mime = drv.download_file(drive_file_id, size=size)
-        if size == "thumb":
-            tmp_path = os.path.join(THUMB_CACHE, f"{drive_file_id}.tmp")
-            cache_path = os.path.join(THUMB_CACHE, f"{drive_file_id}.jpg")
+            # Cache miss — download + resize from Drive
+            img_bytes, mime = drv.download_file(drive_file_id, size=size)
+            tmp_path = cache_path + ".tmp"
             with open(tmp_path, "wb") as f:
                 f.write(img_bytes)
             os.replace(tmp_path, cache_path)
             track_event(event_id, "thumb_views")
             return FileResponse(cache_path, media_type=mime, headers=headers)
+
+        # full = original download, no cache
+        img_bytes, mime = drv.download_file(drive_file_id, size=size)
         if size == "full":
             safe_name = filename or f"photo_{drive_file_id[:8]}.jpg"
             headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(safe_name)}"
             track_event(event_id, "downloads", detail={"drive_file_id": drive_file_id[:12]})
-        else:
-            track_event(event_id, "thumb_views")
         return StreamingResponse(io.BytesIO(img_bytes), media_type=mime, headers=headers)
     except Exception as e:
         log.error("Drive stream error [%s]: %s", drive_file_id, e)
