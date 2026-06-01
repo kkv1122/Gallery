@@ -518,6 +518,7 @@ async def get_event_info(event_id: str):
         "is_live":     event.get("is_live", True),
         "has_pin":     bool(event.get("pin", "")),
         "photo_count": len(set(cache["filenames"].values())) if cache else 0,
+        "theme":       event.get("theme", "wedding"),
     }
 
 # ---------------------------------------------------------------------------
@@ -722,6 +723,7 @@ async def upload_pkl(request: Request, file: UploadFile = File(...)):
             "drive_folder_id":  existing.get("drive_folder_id", ""),
             "pin":              existing.get("pin", ""),
             "slideshow_photos": existing.get("slideshow_photos", []),
+            "theme":            existing.get("theme", "wedding"),
         }
         save_events(events)
         load_pkl_for_event(event_id)
@@ -806,6 +808,7 @@ async def admin_list_events(request: Request):
             "drive_folder_id":  info.get("drive_folder_id", ""),
             "pin":              info.get("pin", ""),
             "slideshow_photos": info.get("slideshow_photos", []),
+            "theme":            info.get("theme", "wedding"),
             "photos":           len(set(cache["filenames"].values())) if cache else 0,
             "embeddings":       len(cache["photo_ids"]) if cache else 0,
             "guest_link":       f"/event/{event_id}",
@@ -1001,6 +1004,28 @@ async def set_live(event_id: str, req: SetLiveRequest, request: Request):
     state = "live" if req.is_live else "offline"
     log.info("Event %s set to %s", event_id, state)
     return {"event_id": event_id, "is_live": req.is_live, "message": f"Event is now {state}."}
+
+# ---------------------------------------------------------------------------
+# ADMIN — SET THEME
+# ---------------------------------------------------------------------------
+VALID_THEMES = {"wedding", "birthday", "corporate", "graduation"}
+
+class SetThemeRequest(BaseModel):
+    theme: str
+
+@app.post("/api/admin/events/{event_id}/theme")
+async def set_theme(event_id: str, req: SetThemeRequest, request: Request):
+    require_admin(request)
+    events = load_events()
+    if event_id not in events:
+        raise HTTPException(status_code=404, detail="Event not found.")
+    theme = req.theme.strip().lower()
+    if theme not in VALID_THEMES:
+        raise HTTPException(status_code=400, detail=f"Invalid theme. Choose from: {', '.join(VALID_THEMES)}")
+    events[event_id]["theme"] = theme
+    save_events(events)
+    log.info("Event %s theme set to %s", event_id, theme)
+    return {"event_id": event_id, "theme": theme, "message": f"Theme set to {theme}."}
 
 # ---------------------------------------------------------------------------
 # HEALTH
