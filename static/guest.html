@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>KV EvenTech</title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@300;400;500;600&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
@@ -18,12 +18,13 @@
 }
 /* ── THEME OVERRIDES ── */
 body.theme-birthday {
-  --ink:#2d1f1f; --paper:#fffdf9; --cream:#fff5f0;
-  --gold:#e8645a; --gold2:#f0857c; --charcoal:#3d2020;
-  --muted:#9a7070; --border:rgba(45,31,31,0.1); --white:#ffffff;
-  --hero-bg: linear-gradient(135deg,#2d0a0a 0%,#5c1a2e 48%,#1a0a1a 100%);
-  --hero-radial1: rgba(232,100,90,.28); --hero-radial2: rgba(255,180,160,.13);
-  --side-bg:#1a0808;
+  --ink:#1a0a2e; --paper:#fef6ff; --cream:#fde8ff;
+  --gold:#e040fb; --gold2:#ab47bc; --charcoal:#12002e;
+  --muted:#7b5ea7; --border:rgba(160,90,200,0.15); --white:#ffffff;
+  --serif:'Nunito', 'Outfit', sans-serif;
+  --sans:'Nunito', 'Outfit', sans-serif;
+  --bday-pink:#ff6b9d; --bday-yellow:#ffd93d; --bday-teal:#6bcbf5;
+  --bday-coral:#ff8a65; --bday-purple:#ce93d8;
 }
 body.theme-corporate {
   --ink:#1a1a2e; --paper:#f8f9fa; --cream:#eef0f3;
@@ -47,18 +48,7 @@ body.theme-wedding {
   --side-bg:#0f0d0c;
 }
 
-/* Birthday confetti decoration */
-body.theme-birthday .hero::after {
-  background:
-    radial-gradient(circle at 20% 30%, rgba(232,100,90,.18), transparent 18%),
-    radial-gradient(circle at 80% 60%, rgba(255,150,100,.14), transparent 16%),
-    radial-gradient(circle at 50% 80%, rgba(200,80,120,.12), transparent 20%),
-    linear-gradient(90deg,rgba(45,10,10,.48),transparent 18%,transparent 82%,rgba(45,10,10,.48)),
-    linear-gradient(180deg,rgba(45,10,10,.12),transparent 42%,rgba(45,10,10,.32));
-}
-
-/* Theme-aware hero background */
-body.theme-birthday .hero,
+/* Theme-aware hero background — corporate & graduation only */
 body.theme-corporate .hero,
 body.theme-graduation .hero {
   background:
@@ -66,9 +56,312 @@ body.theme-graduation .hero {
     radial-gradient(circle at 12% 58%, var(--hero-radial2), transparent 24%),
     var(--hero-bg);
 }
-body.theme-birthday .side-col,
 body.theme-corporate .side-col,
 body.theme-graduation .side-col { background: var(--side-bg); }
+
+/* ══════════════════════════════════════════════════════════════
+   BIRTHDAY THEME — Full redesign
+   ══════════════════════════════════════════════════════════════ */
+
+/* Body & grain — remove dark grain, add light background */
+body.theme-birthday { background: #fef6ff; }
+body.theme-birthday::before { display: none; }
+
+/* Confetti canvas sits behind everything */
+#bday-confetti { position:fixed; inset:0; pointer-events:none; z-index:1001; }
+
+/* Header — white frosted with pink accent */
+body.theme-birthday header {
+  background: rgba(255,255,255,0.82);
+  border-bottom: 2px solid rgba(224,64,251,.2);
+  box-shadow: 0 4px 24px rgba(160,90,200,.1);
+}
+body.theme-birthday .brand { color: #1a0a2e; }
+body.theme-birthday .brand-sub { color: var(--muted); }
+body.theme-birthday .hbtn-outline {
+  border-color: #e040fb; color: #e040fb; border-radius: 999px;
+}
+body.theme-birthday .hbtn-outline:hover { background: #e040fb; color: #fff; }
+body.theme-birthday .hbtn-fill {
+  background: linear-gradient(135deg, #e040fb, #ff6b9d);
+  border: none; border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(224,64,251,.35);
+}
+body.theme-birthday .hbtn-fill:hover {
+  background: linear-gradient(135deg, #ab47bc, #e040fb);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(224,64,251,.45);
+}
+
+/* HERO — bright, festive, light */
+body.theme-birthday .hero {
+  background: linear-gradient(135deg, #fce4ec 0%, #f3e5f5 40%, #e8eaf6 100%);
+  position: relative;
+}
+body.theme-birthday .hero::before {
+  background:
+    radial-gradient(circle at 15% 25%, rgba(255,107,157,.25), transparent 35%),
+    radial-gradient(circle at 85% 70%, rgba(107,203,245,.2), transparent 30%),
+    radial-gradient(circle at 50% 50%, rgba(255,217,61,.15), transparent 40%);
+}
+body.theme-birthday .hero::after { display: none; }
+body.theme-birthday .side-col { background: #f8e1ff; }
+body.theme-birthday .left-col::after {
+  background: linear-gradient(to right, rgba(252,228,236,.85) 0%, transparent 100%);
+}
+body.theme-birthday .right-col::after {
+  background: linear-gradient(to left, rgba(232,234,246,.85) 0%, transparent 100%);
+}
+
+/* Slide info overlay on birthday hero */
+body.theme-birthday .slide-info {
+  background: linear-gradient(to top, rgba(26,10,46,.7) 0%, rgba(26,10,46,.1) 60%, transparent 100%);
+}
+body.theme-birthday .slide-kicker { color: rgba(255,255,255,.9); }
+body.theme-birthday .slide-kicker::before { background: var(--bday-yellow); }
+body.theme-birthday .slide-event-name { color: #fff; text-shadow: 0 4px 24px rgba(26,10,46,.5); }
+body.theme-birthday .slide-date { color: rgba(255,255,255,.85); }
+
+/* Hero bar */
+body.theme-birthday .hero-bar {
+  background: linear-gradient(135deg, #1a0a2e, #2d1246);
+  border-top: 1px solid rgba(224,64,251,.2);
+}
+body.theme-birthday .hero-bar-event { color: var(--bday-yellow); }
+
+/* Balloons decoration in empty hero state */
+body.theme-birthday .hero-empty-card {
+  background: rgba(255,255,255,.85);
+  border: 2px solid rgba(224,64,251,.25);
+  border-radius: 24px;
+  backdrop-filter: blur(16px);
+}
+body.theme-birthday .hero-empty-kicker { color: #e040fb; }
+body.theme-birthday .hero-empty-title { color: #1a0a2e; }
+body.theme-birthday .hero-empty-sub { color: #7b5ea7; }
+
+/* Slide arrows */
+body.theme-birthday .slide-arrow {
+  background: rgba(255,255,255,.55);
+  border-color: rgba(224,64,251,.3);
+  color: #1a0a2e;
+  border-radius: 50%;
+}
+body.theme-birthday .slide-arrow:hover {
+  background: rgba(255,255,255,.85);
+}
+
+/* Slide dots */
+body.theme-birthday .dot-item { background: rgba(26,10,46,.2); }
+body.theme-birthday .dot-item.active { background: var(--bday-pink); }
+
+/* Page loader */
+body.theme-birthday .page-loader { background: #fef6ff; }
+body.theme-birthday .loader-brand { color: #e040fb; }
+
+/* Divider */
+body.theme-birthday .divider-line { background: rgba(160,90,200,.2); }
+body.theme-birthday .divider-text {
+  color: #e040fb;
+  font-family: 'Nunito', sans-serif;
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-style: normal;
+  letter-spacing: .02em;
+}
+
+/* Section header */
+body.theme-birthday .section-title {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 1.8rem;
+  color: #1a0a2e;
+  font-style: normal;
+}
+body.theme-birthday .section-count { color: #7b5ea7; }
+
+/* Masonry gallery */
+body.theme-birthday .masonry-item {
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 18px rgba(160,90,200,.12);
+}
+body.theme-birthday .masonry-item:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px rgba(224,64,251,.2);
+}
+body.theme-birthday .masonry-item.selected {
+  box-shadow: 0 0 0 3px var(--bday-pink), 0 8px 24px rgba(255,107,157,.25);
+}
+
+/* Gallery action bar */
+body.theme-birthday .gallery-actions {
+  background: rgba(255,255,255,.92);
+  border-color: rgba(224,64,251,.2);
+  border-radius: 999px;
+}
+body.theme-birthday .batch-btn {
+  border-color: rgba(224,64,251,.35);
+  border-radius: 999px;
+  color: #1a0a2e;
+}
+body.theme-birthday .batch-btn:hover { background: #e040fb; color: #fff; border-color: #e040fb; }
+body.theme-birthday .batch-btn-fill {
+  background: linear-gradient(135deg, #e040fb, #ff6b9d);
+  border: none;
+  border-radius: 999px;
+}
+body.theme-birthday .batch-btn-fill:hover {
+  background: linear-gradient(135deg, #ab47bc, #e040fb);
+}
+
+/* Lightbox */
+body.theme-birthday .lightbox { background: rgba(26,10,46,.97); }
+body.theme-birthday .lb-dl-btn {
+  background: linear-gradient(135deg, #e040fb, #ff6b9d);
+  border-radius: 999px;
+  border: none;
+}
+body.theme-birthday .lb-dl-btn:hover { background: linear-gradient(135deg, #ab47bc, #e040fb); }
+
+/* PIN modal */
+body.theme-birthday .modal-overlay { background: rgba(26,10,46,.75); }
+body.theme-birthday .modal {
+  background: #fef6ff;
+  border-color: rgba(224,64,251,.2);
+  border-radius: 24px;
+}
+body.theme-birthday .modal-title { font-family:'Nunito',sans-serif; font-weight:800; color:#1a0a2e; }
+body.theme-birthday .pin-digit {
+  border-radius: 12px;
+  border-color: rgba(224,64,251,.25);
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+}
+body.theme-birthday .pin-digit:focus { border-color: #e040fb; }
+body.theme-birthday .modal-btn {
+  background: linear-gradient(135deg, #e040fb, #ff6b9d);
+  border-radius: 999px;
+  border: none;
+  color: #fff;
+}
+body.theme-birthday .modal-btn:hover { background: linear-gradient(135deg, #ab47bc, #e040fb); }
+body.theme-birthday .modal-btn-ghost {
+  border-radius: 999px;
+  color: #7b5ea7;
+  border-color: rgba(224,64,251,.2);
+}
+
+/* Find My Photos overlay */
+body.theme-birthday .find-overlay {
+  background: linear-gradient(160deg, #fce4ec 0%, #f3e5f5 50%, #e8eaf6 100%);
+}
+body.theme-birthday .find-title {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 900;
+  font-size: 2rem;
+  color: #1a0a2e;
+}
+body.theme-birthday .find-sub { color: #7b5ea7; }
+body.theme-birthday .find-close { color: #7b5ea7; }
+body.theme-birthday .find-close:hover { color: #1a0a2e; }
+
+body.theme-birthday .method-btn {
+  background: #fff;
+  border: 2px solid rgba(224,64,251,.2);
+  border-radius: 20px;
+  color: #1a0a2e;
+  box-shadow: 0 4px 14px rgba(160,90,200,.1);
+}
+body.theme-birthday .method-btn:hover {
+  border-color: #e040fb;
+  background: rgba(224,64,251,.04);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(224,64,251,.15);
+}
+body.theme-birthday .method-icon { font-size: 2rem; }
+body.theme-birthday .method-label { color: #1a0a2e; font-weight: 700; }
+
+body.theme-birthday .upload-zone {
+  background: #fff;
+  border: 2px dashed rgba(224,64,251,.35);
+  border-radius: 20px;
+}
+body.theme-birthday .upload-zone:hover, body.theme-birthday .upload-zone.dragover {
+  border-color: #e040fb;
+  background: rgba(224,64,251,.03);
+}
+body.theme-birthday .uz-text strong { color: #e040fb; }
+
+body.theme-birthday .find-btn {
+  background: linear-gradient(135deg, #e040fb, #ff6b9d);
+  border-radius: 999px;
+  border: none;
+  box-shadow: 0 4px 16px rgba(224,64,251,.3);
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+body.theme-birthday .find-btn:hover {
+  background: linear-gradient(135deg, #ab47bc, #e040fb);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 22px rgba(224,64,251,.4);
+}
+body.theme-birthday .find-btn-ghost {
+  border-radius: 999px;
+  border-color: rgba(224,64,251,.25);
+  color: #7b5ea7;
+}
+body.theme-birthday .find-btn-ghost:hover {
+  border-color: #e040fb;
+  color: #e040fb;
+}
+
+body.theme-birthday .loader-ring {
+  border-color: rgba(224,64,251,.15);
+  border-top-color: #e040fb;
+}
+body.theme-birthday .loader-text { color: #7b5ea7; }
+body.theme-birthday .find-step { background: rgba(224,64,251,.1); }
+body.theme-birthday .find-step::after { background: linear-gradient(90deg, #e040fb, #ff6b9d); }
+
+body.theme-birthday .results-header {
+  background: rgba(254,246,255,.92);
+}
+body.theme-birthday .results-num { color: #e040fb; font-family:'Nunito',sans-serif; font-weight:900; }
+body.theme-birthday .results-lbl { color: #7b5ea7; }
+
+body.theme-birthday .alert-info {
+  background: rgba(224,64,251,.06);
+  border-color: rgba(224,64,251,.2);
+  color: #7b5ea7;
+}
+
+/* Status screens */
+body.theme-birthday .status-screen { background: #fef6ff; }
+body.theme-birthday .status-title { color: #1a0a2e; font-family:'Nunito',sans-serif; font-weight:900; }
+body.theme-birthday .status-sub { color: #7b5ea7; }
+
+/* ZIP toast */
+body.theme-birthday .zip-toast {
+  background: linear-gradient(135deg, #1a0a2e, #2d1246);
+  border-radius: 999px;
+}
+body.theme-birthday .zip-toast-fill { background: linear-gradient(90deg, #e040fb, #ff6b9d); }
+
+/* Footer */
+body.theme-birthday .site-footer {
+  background: linear-gradient(135deg, #1a0a2e 0%, #2d1246 60%, #12002e 100%);
+  border-top: 2px solid rgba(224,64,251,.2);
+}
+body.theme-birthday .footer-brand { color: var(--bday-yellow); }
+body.theme-birthday .footer-brand-sub { color: rgba(255,255,255,.6); }
+body.theme-birthday .footer-text { color: rgba(255,255,255,.75); }
+body.theme-birthday .footer-contact h4 { color: var(--bday-yellow); }
+body.theme-birthday .footer-contact p, body.theme-birthday .footer-contact a { color: rgba(255,255,255,.75); }
+body.theme-birthday .footer-contact a:hover { color: var(--bday-yellow); }
+body.theme-birthday .footer-bottom { color: rgba(255,255,255,.45); }
+body.theme-birthday .footer-social a { border-color: rgba(224,64,251,.25); color: rgba(255,255,255,.8); }
+body.theme-birthday .footer-social a:hover { background: rgba(224,64,251,.15); color: var(--bday-yellow); }
 
 /* Corporate — clean, no grain texture */
 body.theme-corporate::before { opacity: 0.15; }
@@ -730,6 +1023,7 @@ img{-webkit-user-drag:none;}
 </head>
 <body>
 
+<canvas id="bday-confetti" style="display:none"></canvas>
 <div class="page-loader" id="page-loader"><div class="loader-brand">KV EvenTech</div></div>
 
 <div id="main-content" style="display:none">
@@ -1162,6 +1456,12 @@ function applyTheme(themeKey) {
 
   // Override JS message arrays
   window._themeLoaderMsgs = theme.loaderMsgs;
+
+  // Birthday-specific effects
+  if(themeKey === 'birthday'){
+    // Start confetti after short delay (let page render first)
+    setTimeout(() => { if(window._startBdayConfetti) window._startBdayConfetti(); }, 600);
+  }
   window._themeExtraMsgs = theme.extraMsgs;
   window._themePinLoadingMsgs = theme.pinLoadingMsgs;
 }
@@ -2176,6 +2476,68 @@ lightboxEl.addEventListener('touchend', e => {
 }, {passive:true});
 
 init();
+
+// ── BIRTHDAY CONFETTI ────────────────────────────────────────
+(function(){
+  function startConfetti(){
+    const canvas = document.getElementById('bday-confetti');
+    if(!canvas) return;
+    canvas.style.display = 'block';
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width  = window.innerWidth;
+    const H = canvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+    const COLORS = ['#e040fb','#ff6b9d','#ffd93d','#6bcbf5','#ff8a65','#ce93d8','#80deea','#fff176'];
+    const SHAPES = ['circle','rect','ribbon'];
+    const pieces = Array.from({length:120}, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H - H,
+      r: Math.random() * 7 + 4,
+      color: COLORS[Math.floor(Math.random()*COLORS.length)],
+      shape: SHAPES[Math.floor(Math.random()*SHAPES.length)],
+      speed: Math.random() * 2.2 + 0.8,
+      swing: Math.random() * 2 - 1,
+      angle: Math.random() * Math.PI * 2,
+      spin:  (Math.random() - 0.5) * 0.12,
+      opacity: Math.random() * 0.5 + 0.5,
+    }));
+    let frame;
+    function draw(){
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach(p => {
+        p.y    += p.speed;
+        p.x    += Math.sin(p.angle) * p.swing;
+        p.angle += 0.03;
+        p.rotation = (p.rotation || 0) + p.spin;
+        if(p.y > canvas.height + 20){ p.y = -20; p.x = Math.random()*canvas.width; }
+        ctx.save();
+        ctx.globalAlpha = p.opacity;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation || 0);
+        ctx.fillStyle = p.color;
+        if(p.shape === 'circle'){
+          ctx.beginPath(); ctx.arc(0,0,p.r,0,Math.PI*2); ctx.fill();
+        } else if(p.shape === 'rect'){
+          ctx.fillRect(-p.r, -p.r/2, p.r*2, p.r);
+        } else {
+          ctx.fillRect(-p.r/2, -p.r*2, p.r, p.r*4);
+        }
+        ctx.restore();
+      });
+      frame = requestAnimationFrame(draw);
+    }
+    draw();
+    // Slow down after 8 seconds — reduce speed gradually
+    setTimeout(() => {
+      pieces.forEach(p => { p.speed *= 0.4; p.opacity = Math.min(p.opacity, 0.3); });
+    }, 8000);
+  }
+  window._startBdayConfetti = startConfetti;
+})();
+
 </script>
 </body>
 </html>
