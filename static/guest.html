@@ -16,6 +16,93 @@
   --serif:'Cormorant Garamond',Georgia,serif;
   --sans:'Outfit',sans-serif;
 }
+/* ── THEME OVERRIDES ── */
+body.theme-birthday {
+  --ink:#2d1f1f; --paper:#fffdf9; --cream:#fff5f0;
+  --gold:#e8645a; --gold2:#f0857c; --charcoal:#3d2020;
+  --muted:#9a7070; --border:rgba(45,31,31,0.1); --white:#ffffff;
+  --hero-bg: linear-gradient(135deg,#2d0a0a 0%,#5c1a2e 48%,#1a0a1a 100%);
+  --hero-radial1: rgba(232,100,90,.28); --hero-radial2: rgba(255,180,160,.13);
+  --side-bg:#1a0808;
+}
+body.theme-corporate {
+  --ink:#1a1a2e; --paper:#f8f9fa; --cream:#eef0f3;
+  --gold:#1a3a5c; --gold2:#2a5a8c; --charcoal:#0f1420;
+  --muted:#6b7a8d; --border:rgba(26,26,46,0.1); --white:#ffffff;
+  --hero-bg: linear-gradient(135deg,#0a0f1e 0%,#1a2d4a 48%,#0a0f1e 100%);
+  --hero-radial1: rgba(26,58,92,.28); --hero-radial2: rgba(100,140,180,.13);
+  --side-bg:#080f1a;
+}
+body.theme-graduation {
+  --ink:#f8f4e8; --paper:#0f1b2d; --cream:#162436;
+  --gold:#f0c040; --gold2:#f5d060; --charcoal:#0a1220;
+  --muted:#8a9ab0; --border:rgba(240,192,64,0.15); --white:#ffffff;
+  --hero-bg: linear-gradient(135deg,#080f1e 0%,#1a2d4a 48%,#080f1e 100%);
+  --hero-radial1: rgba(240,192,64,.22); --hero-radial2: rgba(248,244,232,.1);
+  --side-bg:#080f1a;
+}
+body.theme-wedding {
+  --hero-bg: linear-gradient(135deg,#100f0e 0%,#2d2823 48%,#0f0d0c 100%);
+  --hero-radial1: rgba(212,175,122,.22); --hero-radial2: rgba(245,242,238,.13);
+  --side-bg:#0f0d0c;
+}
+
+/* Birthday confetti decoration */
+body.theme-birthday .hero::after {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(232,100,90,.18), transparent 18%),
+    radial-gradient(circle at 80% 60%, rgba(255,150,100,.14), transparent 16%),
+    radial-gradient(circle at 50% 80%, rgba(200,80,120,.12), transparent 20%),
+    linear-gradient(90deg,rgba(45,10,10,.48),transparent 18%,transparent 82%,rgba(45,10,10,.48)),
+    linear-gradient(180deg,rgba(45,10,10,.12),transparent 42%,rgba(45,10,10,.32));
+}
+
+/* Theme-aware hero background */
+body.theme-birthday .hero,
+body.theme-corporate .hero,
+body.theme-graduation .hero {
+  background:
+    radial-gradient(circle at 50% 14%, var(--hero-radial1), transparent 30%),
+    radial-gradient(circle at 12% 58%, var(--hero-radial2), transparent 24%),
+    var(--hero-bg);
+}
+body.theme-birthday .side-col,
+body.theme-corporate .side-col,
+body.theme-graduation .side-col { background: var(--side-bg); }
+
+/* Corporate — clean, no grain texture */
+body.theme-corporate::before { opacity: 0.15; }
+
+/* Graduation dark background needs light text adjustments */
+body.theme-graduation .divider-text,
+body.theme-graduation .section-title { color: var(--gold2); }
+body.theme-graduation .section-count,
+body.theme-graduation .divider-line { color: var(--muted); background: var(--border); }
+body.theme-graduation .masonry-item { background: var(--cream); }
+body.theme-graduation .gallery-actions { background: rgba(22,36,54,.92); border-color: rgba(240,192,64,.2); }
+body.theme-graduation .batch-btn { color: var(--ink); border-color: rgba(240,192,64,.4); }
+body.theme-graduation .batch-btn:hover { background: var(--gold); color: #0f1b2d; }
+body.theme-graduation .results-header { background: rgba(15,27,45,.92); }
+body.theme-graduation .modal { background: var(--cream); }
+body.theme-graduation .pin-digit { background: var(--paper); color: var(--gold2); border-color: rgba(240,192,64,.3); }
+body.theme-graduation .pin-digit:focus { border-color: var(--gold); }
+body.theme-graduation .find-overlay { background: rgba(8,15,26,.97); }
+body.theme-graduation .find-overlay * { color: var(--ink); }
+body.theme-graduation .find-title { color: var(--gold2); }
+body.theme-graduation .method-btn { background: var(--cream); border-color: rgba(240,192,64,.25); color: var(--gold2); }
+body.theme-graduation .method-btn:hover { border-color: var(--gold); background: rgba(240,192,64,.08); }
+body.theme-graduation .upload-zone { background: var(--cream); border-color: rgba(240,192,64,.3); }
+body.theme-graduation .find-btn { background: var(--gold); color: #0f1b2d; }
+body.theme-graduation .find-btn:hover { background: var(--gold2); }
+body.theme-graduation .find-btn-ghost { color: var(--muted); border-color: rgba(240,192,64,.25); }
+body.theme-graduation .find-btn-ghost:hover { border-color: var(--gold); color: var(--gold2); }
+body.theme-graduation .loader-ring { border-color: rgba(240,192,64,.2); border-top-color: var(--gold); }
+body.theme-graduation .alert-info { background: rgba(240,192,64,.08); border-color: rgba(240,192,64,.25); color: var(--gold2); }
+body.theme-graduation .hbtn-outline { border-color: rgba(240,192,64,.5); color: var(--gold2); }
+body.theme-graduation .hbtn-outline:hover { background: var(--gold); color: #0f1b2d; }
+body.theme-graduation .footer-bottom,
+body.theme-graduation .status-sub { color: var(--muted); }
+
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 html{scroll-behavior:smooth;}
 body{background:var(--paper);color:var(--ink);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
@@ -922,27 +1009,174 @@ img{-webkit-user-drag:none;}
 </div>
 
 <script>
+// ── THEMES ────────────────────────────────────────────────────
+const THEMES = {
+  wedding: {
+    bodyClass: 'theme-wedding',
+    dividerText: 'Event Gallery',
+    sectionTitle: 'All Memories',
+    heroKicker: 'Featured Gallery',
+    emptyKicker: 'Gallery in progress',
+    emptyTitle: 'The memories are lining up backstage.',
+    emptySub: 'We are still waiting for the event photos to arrive. Check back soon and this space will bloom into the full gallery.',
+    findTitle: 'Find Your Photos',
+    findSub: 'Use your face to instantly find every photo you appear in from this event.',
+    resultsLabel: 'Photos Found',
+    noResultsMsg: 'No photos found. Try a different photo with better lighting.',
+    loaderMsgs: ['Scanning your face…','Searching through photos…','Matching faces…','Almost there…'],
+    extraMsgs: [
+      '"Every picture tells a story. We are finding yours."',
+      '"Good memories deserve a graceful entrance."',
+      '"Hold tight. Your best frames may be one blink away."'
+    ],
+    pinLoadingMsgs: [
+      'Unlocking the gallery...','Gathering thumbnails for a faster first view...',
+      'Arranging the memories in order...','Preparing high-quality previews...',
+      'Almost ready. The full gallery is coming in.'
+    ],
+    offlineTitle: 'Coming Soon',
+    offlineSub: 'This gallery is being prepared.<br>Check back shortly — your memories are on the way.',
+  },
+  birthday: {
+    bodyClass: 'theme-birthday',
+    dividerText: '🎉 Party Gallery',
+    sectionTitle: 'Party Moments',
+    heroKicker: 'Birthday Highlights',
+    emptyKicker: 'Getting the party started',
+    emptyTitle: 'The birthday album is almost here! 🎂',
+    emptySub: 'We are still preparing the party photos. Check back soon — the fun is on the way!',
+    findTitle: 'Find Your Party Pics',
+    findSub: 'Take a selfie or upload a photo to find every picture you appear in from the celebration!',
+    resultsLabel: 'Party Pics Found',
+    noResultsMsg: 'No photos found. Try a clearer selfie with good lighting! 📸',
+    loaderMsgs: ['Finding your party moments…','Searching through the smiles…','Matching faces…','Almost there! 🎉'],
+    extraMsgs: [
+      '"Every celebration deserves to be remembered. Finding yours! 🎂"',
+      '"The best birthday pics are about to arrive…"',
+      '"Hold on! Your party moments are just a blink away. 🥳"'
+    ],
+    pinLoadingMsgs: [
+      'Unlocking the party album... 🎉','Gathering all the smiles...',
+      'Arranging the best moments...','Preparing your birthday gallery...',
+      'Almost ready! The celebrations are coming in. 🎂'
+    ],
+    offlineTitle: 'Party Pics Coming Soon 🎂',
+    offlineSub: 'The birthday album is being prepared.<br>Check back shortly — the celebrations are on the way!',
+  },
+  corporate: {
+    bodyClass: 'theme-corporate',
+    dividerText: 'Event Gallery',
+    sectionTitle: 'Event Photos',
+    heroKicker: 'Official Gallery',
+    emptyKicker: 'Gallery processing',
+    emptyTitle: 'Photos are being processed.',
+    emptySub: 'The event gallery is being prepared. Please check back shortly.',
+    findTitle: 'Find Your Photos',
+    findSub: 'Use facial recognition to locate every photo you appear in from this event.',
+    resultsLabel: 'Photos Found',
+    noResultsMsg: 'No photos found. Please try with a clearer, well-lit photo.',
+    loaderMsgs: ['Locating your photos…','Scanning the gallery…','Matching faces…','Almost done…'],
+    extraMsgs: [
+      '"Searching through the event photos for you."',
+      '"Your professional moments are being located."',
+      '"We will have your results ready shortly."'
+    ],
+    pinLoadingMsgs: [
+      'Verifying access...','Loading gallery thumbnails...',
+      'Organizing event photos...','Preparing previews...',
+      'Almost ready. Gallery loading now.'
+    ],
+    offlineTitle: 'Gallery Unavailable',
+    offlineSub: 'This event gallery is currently being prepared.<br>Please check back shortly.',
+  },
+  graduation: {
+    bodyClass: 'theme-graduation',
+    dividerText: '🎓 Graduation Gallery',
+    sectionTitle: 'Graduation Memories',
+    heroKicker: 'Graduation Gallery',
+    emptyKicker: 'Gallery in preparation',
+    emptyTitle: 'Your graduation gallery is being prepared. 🎓',
+    emptySub: 'The photos from your big day are almost ready. Check back soon!',
+    findTitle: 'Find Your Photos',
+    findSub: 'Use your face to find every photo from your graduation ceremony.',
+    resultsLabel: 'Memories Found',
+    noResultsMsg: 'No photos found. Try a different photo with your face clearly visible.',
+    loaderMsgs: ['Finding your proudest moments…','Searching graduation photos…','Matching faces…','Almost there…'],
+    extraMsgs: [
+      '"Your hard work deserves to be remembered. Finding your moments… 🎓"',
+      '"The proudest day. The best photos. Coming right up."',
+      '"Hold tight — your graduation memories are almost here."'
+    ],
+    pinLoadingMsgs: [
+      'Unlocking the graduation gallery... 🎓','Gathering your ceremony photos...',
+      'Arranging the memorable moments...','Preparing high-quality previews...',
+      'Almost ready. Your graduation memories are coming in.'
+    ],
+    offlineTitle: 'Gallery Coming Soon 🎓',
+    offlineSub: 'The graduation gallery is being prepared.<br>Check back shortly — your memories are on the way.',
+  }
+};
+
+function applyTheme(themeKey) {
+  const theme = THEMES[themeKey] || THEMES['wedding'];
+
+  // Apply body class
+  document.body.classList.add(theme.bodyClass);
+
+  // Swap static copy in HTML
+  const dividerTextEl = document.querySelector('.divider-text');
+  if (dividerTextEl) dividerTextEl.textContent = theme.dividerText;
+
+  const sectionTitleEl = document.querySelector('.section-title');
+  if (sectionTitleEl) sectionTitleEl.textContent = theme.sectionTitle;
+
+  const heroKickerEl = document.querySelector('.slide-kicker');
+  if (heroKickerEl) heroKickerEl.textContent = theme.heroKicker;
+
+  const emptyKickerEl = document.querySelector('.hero-empty-kicker');
+  if (emptyKickerEl) emptyKickerEl.textContent = theme.emptyKicker;
+
+  const emptyTitleEl = document.querySelector('.hero-empty-title');
+  if (emptyTitleEl) emptyTitleEl.textContent = theme.emptyTitle;
+
+  const emptySubEl = document.querySelector('.hero-empty-sub');
+  if (emptySubEl) emptySubEl.textContent = theme.emptySub;
+
+  const findTitleEl = document.querySelector('.find-title');
+  if (findTitleEl) findTitleEl.textContent = theme.findTitle;
+
+  const findSubEl = document.querySelector('.find-sub');
+  if (findSubEl) findSubEl.textContent = theme.findSub;
+
+  const resultsLblEl = document.querySelector('.results-lbl');
+  if (resultsLblEl) resultsLblEl.textContent = theme.resultsLabel;
+
+  const noResultsEl = document.getElementById('no-results');
+  if (noResultsEl) noResultsEl.textContent = theme.noResultsMsg;
+
+  const offlineTitleEl = document.querySelector('#screen-offline .status-title');
+  if (offlineTitleEl) offlineTitleEl.textContent = theme.offlineTitle;
+
+  const offlineSubEl = document.querySelector('#screen-offline .status-sub');
+  if (offlineSubEl) offlineSubEl.innerHTML = theme.offlineSub;
+
+  // Override JS message arrays
+  window._themeLoaderMsgs = theme.loaderMsgs;
+  window._themeExtraMsgs = theme.extraMsgs;
+  window._themePinLoadingMsgs = theme.pinLoadingMsgs;
+}
+
 // ── CONFIG ────────────────────────────────────────────────────
 const EVENT_ID = (() => {
   const m = window.location.pathname.match(/\/event\/([^/]+)/);
   if (m) return m[1];
   return new URLSearchParams(window.location.search).get('event');
 })();
-const MSGS = ['Scanning your face…','Searching through photos…','Matching faces…','Almost there…'];
-
 // ── STATE ─────────────────────────────────────────────────────
-const EXTRA_MSGS = [
-  '"Every picture tells a story. We are finding yours."',
-  '"Good memories deserve a graceful entrance."',
-  '"Hold tight. Your best frames may be one blink away."'
-];
-const PIN_LOADING_MSGS = [
-  'Unlocking the gallery...',
-  'Gathering thumbnails for a faster first view...',
-  'Arranging the memories in order...',
-  'Preparing high-quality previews...',
-  'Almost ready. The full gallery is coming in.'
-];
+// These are overridden by applyTheme() once event data loads
+const MSGS         = window._themeLoaderMsgs  || ['Scanning your face…','Searching through photos…','Matching faces…','Almost there…'];
+const EXTRA_MSGS   = window._themeExtraMsgs   || ['"Every picture tells a story. We are finding yours."','"Good memories deserve a graceful entrance."','"Hold tight. Your best frames may be one blink away."'];
+const PIN_LOADING_MSGS = window._themePinLoadingMsgs || ['Unlocking the gallery...','Gathering thumbnails for a faster first view...','Arranging the memories in order...','Preparing high-quality previews...','Almost ready. The full gallery is coming in.'];
 let eventData      = null;
 let allPhotos      = [];
 let currentResults = [];
@@ -999,7 +1233,8 @@ async function init() {
     }
     eventData = data;
 
-    // Header info
+    // Apply event theme
+    applyTheme(data.theme || 'wedding');
     document.getElementById('slide-event-name').textContent = data.name || '';
     document.getElementById('slide-date').textContent = data.event_date
   ? new Date(data.event_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -1899,7 +2134,7 @@ function openResultLb(i) {
 
 // LOADING MSGS
 function startMsgs(){
-  const messages = MSGS.concat(EXTRA_MSGS);
+  const messages = (window._themeLoaderMsgs || MSGS).concat(window._themeExtraMsgs || EXTRA_MSGS);
   let i=0;
   findStepIndex = 0;
   stopMsgs();
